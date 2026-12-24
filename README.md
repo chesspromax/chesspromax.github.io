@@ -4,7 +4,7 @@
 
 Chess Pro Max is a browser-based chess game where players can compete against friends, earn experience by capturing pieces, track their statistics, challenge other players, and climb the leaderboards.
 
-**[PLAY NOW](https://chesspromax.github.io/)
+[PLAY NOW!](https://chesspromax.github.io/)
 
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
