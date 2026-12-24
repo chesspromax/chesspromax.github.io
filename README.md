@@ -144,4 +144,4 @@ Ideas, bug reports, and improvements are welcome.
 
 ## 📄 License
 
-This repository uses the MIT License. For more information, check the LICENSE file.
+This repository uses the PolyForm Noncommercial License 1.0.0. For more information, check the LICENSE file.
