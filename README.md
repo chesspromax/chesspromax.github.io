@@ -4,6 +4,8 @@
 
 Chess Pro Max is a browser-based chess game where players can compete against friends, earn experience by capturing pieces, track their statistics, challenge other players, and climb the leaderboards.
 
+**[PLAY NOW](https://chesspromax.github.io/)
+
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)
@@ -116,18 +118,6 @@ Communicate while playing.
 - Victory and defeat animations.
 - Visual notifications for important events.
 - Browser-based access without a separate application installation.
-
-### 🧹 Automatic Finished-Game Cleanup
-
-Finished matches have a cleanup system designed to prevent old game-specific data from accumulating indefinitely.
-
-When a finished game is left by both actual players, the backend records their departures and attempts to remove the game's associated records.
-
-The cleanup process covers the finished game and its related chat messages, invitations, spectator records, and departure records.
-
-This feature depends on the updated Worker being deployed correctly. Browser shutdowns or network failures can prevent a departure request from reaching the server.
-
----
 
 ## 🎮 How to Play
 
