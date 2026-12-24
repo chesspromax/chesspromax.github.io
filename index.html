@@ -129,7 +129,7 @@ main{max-width:1180px;margin:auto;padding:6px 20px 30px}
 .msg.me{align-self:flex-end;background:#6a4fe0;border-radius:16px 5px 16px 16px}
 .msg small{display:block;font-size:11px;font-weight:850;opacity:.65}
 .emojis{display:flex;flex-wrap:wrap;gap:2px;padding:6px 10px 0}
-.emojis button{background:none;padding:4px 6px;font-size:20px}
+.emojis button{background:none;color:var(--ink);padding:4px 6px;font-size:20px}
 .say{display:flex;gap:6px;padding:10px;align-items:center}
 .say>button:last-child{padding:12px 14px}
 .board{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;box-shadow:0 24px 60px #0008,0 0 0 6px #ffffff10;user-select:none;touch-action:manipulation;container-type:inline-size}
@@ -220,6 +220,26 @@ html.light .panel{box-shadow:0 24px 50px #2a236022}
 html.light .banner,html.light #toast{background:#1d1a3d;color:#fff}
 html.light .banner button.ghost{background:#ffffff22;color:#fff}
 #authTheme{position:fixed;top:14px;right:14px}
+.rev{display:flex;flex-direction:column;gap:10px;padding:16px}
+#note{min-height:150px;display:flex;flex-direction:column;gap:8px}
+.t-good{color:var(--teal)}.t-blunder{color:var(--red)}.t-better{color:var(--gold2)}
+.sq.m-good{box-shadow:inset 0 0 0 4px var(--teal)}.sq.m-blunder{box-shadow:inset 0 0 0 4px var(--red)}
+.sq.m-better{box-shadow:inset 0 0 0 4px var(--gold2)}.sq.m-best{box-shadow:inset 0 0 0 4px #35c759}
+#ra{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+#bar{width:100%;accent-color:var(--gold)}
+.badge{display:inline-grid;place-items:center;width:30px;height:30px;flex:none;padding:0;border-radius:50%;font-style:normal;font-weight:900;color:#10102a}
+.b-good{background:var(--teal)}.b-blunder{background:var(--red)}.b-better{background:var(--gold2)}
+.tally{display:flex;justify-content:space-around}.tally div,.head2{display:flex;align-items:center;gap:8px;font-size:19px}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:4px;flex:none}.strip .on{outline:3px solid var(--ink)}
+.chip2{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:12px;background:var(--surface2)}
+.chip2 svg{width:34px;height:34px}.chip2 span{display:flex;flex-direction:column;font-size:12px}.chip2 b{font-size:16px;color:var(--ink)}
+.nav button{flex:1}
+.rev{overflow:auto}.rev #note{flex:none;background:var(--surface2);border-radius:14px;padding:12px;min-height:170px;max-height:240px;overflow:auto;line-height:1.5}
+#list{flex:1;min-height:90px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:start}
+#list .mv{background:#ffffff0d;padding:6px;font-size:13px;color:var(--ink)}#list .mv.on{outline:2px solid var(--gold)}
+#list .mv.t-good{color:var(--teal)}#list .mv.t-blunder{color:var(--red)}#list .mv.t-better{color:var(--gold2)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chips span{font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;background:#ffc44d30}
+.item.card{background:var(--surface);border:1px solid var(--line);margin-bottom:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -404,7 +424,7 @@ const Chess = (() => {
 
     return { state: next, captured, status: status(next), move: m };
   }
-  return { initial, legal, allLegal, move, status, inCheck, attacked, colorOf, kingSq, name };
+  return { shift, initial, legal, allLegal, move, status, inCheck, attacked, colorOf, kingSq, name };
 })();
 
 
@@ -455,8 +475,8 @@ const EVEN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#8b9
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
-  get(k){ try { return localStorage.getItem(k) } catch { return null } },
-  set(k, v){ try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} }
+  get(k){ try { return (k === 'cpm_token' || k === 'cpm_game' ? sessionStorage.getItem(k) : null) ?? localStorage.getItem(k) } catch { return null } },
+  set(k, v){ try { for (const x of [localStorage, sessionStorage]) v === null ? x.removeItem(k) : x.setItem(k, v) } catch {} }
 };
 let api = (API_URL || store.get('cpm_api') || '').replace(/\/$/, '');
 let token = store.get('cpm_token'), me = null, view = 'home';
@@ -625,6 +645,7 @@ function signOut() {
 /* ===== Pages ===== */
 function go(to, arg) {
   if (to === 'home' && activeId) return openGame(activeId);   // Play always returns to your match
+  if (G?.data?.status === 'over' && G.data.you) leaveGame(G.id);
   view = to; G = null; bits = []; lobbySig = ''; store.set('cpm_game', null); renderHeader();
   if (to === 'home') home();
   if (to === 'board') leaderboard('wins');
@@ -707,12 +728,14 @@ const profile = tryDo(async name => {
   $('#main').innerHTML = `<div class="narrow"><div class="profile-top">${avatar(u.username, true)}<h1>${esc(u.username)}</h1>
       <div class="muted row" style="gap:7px"><span class="dot ${u.online ? 'on' : ''}"></span>${u.online ? 'Online' : 'Offline'} · joined ${new Date(u.joined).toLocaleDateString()}</div></div>
     <div class="figures">${fig(u.wins, 'Wins', CROWN)}${fig(u.exp, 'Exp', BOLT)}${fig('#' + rank, 'Rank')}${fig(u.losses, 'Losses')}${fig(u.draws, 'Draws')}${fig(total ? Math.round(u.wins / total * 100) + '%' : '–', 'Win rate')}</div>
-    <h2>Recent games</h2>${recent.map(g => `<div class="item"><span class="tag ${g.outcome}">${g.outcome}</span>
-      <span class="grow">vs <b>${esc(g.opponent)}</b></span><span class="muted">${esc(g.reason)}</span></div>`).join('') || '<p class="muted">No finished games yet.</p>'}</div>`;
+    <h2>${u.username === me.username ? 'My games' : 'Recent games'}</h2><div id="mine">${recent.map(g => `<div class="item"><span class="tag ${g.outcome}">${g.outcome}</span>
+      <span class="grow">vs <b>${esc(g.opponent)}</b></span><span class="muted">${esc(g.reason)}</span></div>`).join('') || '<p class="muted">No finished games yet.</p>'}</div></div>`;
+  if (u.username === me.username) await myGames();
 });
 
 /* ===== Match screen ===== */
 async function openGame(id) {
+  if (G?.data?.status === 'over' && G.data.you && G.id !== id) leaveGame(G.id);
   view = 'game'; bits = []; store.set('cpm_game', id);
   G = { id, v: 0, sig: '', data: null, chat: 0, sel: -1, flip: false, pieces: new Map(), busy: false, clocks: null, at: 0, online: {}, away: {}, spectators: 0 };
   renderHeader();
@@ -877,9 +900,10 @@ function showResult(d, celebrate) {
     <div class="emblem">${d.result === 'd' ? EVEN : lost ? BROKEN : CROWN}</div><h3>${title}</h3>
     <p class="muted">by ${esc(d.reason)}</p>
     ${won ? `<p class="row" style="margin-top:10px;font-weight:850;justify-content:center">${counted ? `+1 ${CROWN} &nbsp; +50 ${BOLT}` : 'Too short to count (under 10 moves in total)'}</p>` : ''}
-    <div class="row" style="justify-content:center;margin-top:16px">${d.you ? '<button id="again">Rematch</button>' : ''}<button class="ghost" id="close">View board</button></div></div>`;
+    <div class="row" style="justify-content:center;margin-top:16px">${d.you ? '<button id="again">Rematch</button>' : ''}<button class="ghost" id="close">View board</button>${d.you ? '<button class="ghost" id="rev">Review game</button>' : ''}</div></div>`;
   $('#board').appendChild(layer);
   layer.querySelector('#close').onclick = () => layer.remove();
+  if (d.you) layer.querySelector('#rev').onclick = () => openReview(d.id, d.you === 'b');
   if (d.you) layer.querySelector('#again').onclick = tryDo(async () => {
     const foe = (d.you === 'w' ? d.black : d.white).username;
     const g = await call('/games', { minutes: d.minutes });
@@ -926,7 +950,8 @@ function drawInfo() {
     <span class="watching" title="Spectators">${G.spectators ? icon('eye') + G.spectators : ''}</span><span class="grow"></span>
     ${playing ? `<button class="small ghost" id="draw" title="${d.drawOffer === d.you ? 'Draw offered' : 'Offer draw'}" aria-label="Offer draw" ${d.drawOffer === d.you ? 'disabled' : ''}>${icon('draw')}</button>
       <button class="small danger" id="resign" title="Resign" aria-label="Resign">${icon('flag')}</button>`
-    : d.status === 'over' || d.status === 'cancelled' ? '<button class="small ghost" id="leave">Lobby</button>' : ''}`;
+    : d.status === 'over' || d.status === 'cancelled' ? `${d.you && d.status === 'over' ? '<button class="small" id="rv">Review</button>' : ''}<button class="small ghost" id="leave">Lobby</button>` : ''}`;
+  if ($('#rv')) $('#rv').onclick = () => openReview(d.id, d.you === 'b');
   let note = '';
   if (playing && d.drawOffer === foe) note = '<span class="grow">Draw offered</span><button class="small" data-a="draw">Accept</button><button class="small ghost" data-a="decline">Decline</button>';
   else if (playing && G.away[foe]) note = '<span class="grow">Your opponent left</span><button class="small" data-a="claim">Claim win</button>';
@@ -978,6 +1003,130 @@ function addChat(list) {
   }
   if (stick) log.scrollTop = log.scrollHeight;
 }
+
+/* ===== Chess Assistant ===== */
+const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+const LABEL = { good: 'Great move', blunder: 'Blunder', better: 'Better was there' }, MARK = { good: '★', blunder: '✕', better: '↑' };
+const reviewCache = {};
+// Only states what happened. All the judging is done by the AI.
+function judge(states, played, i) {
+  const s = states[i], m = played[i], p = s.b[m.from], r = Chess.move(s, m.from, m.to, m.promo || 'q'), tags = [];
+  if (r.move.castle) tags.push('castling');
+  if (r.move.enPassant) tags.push('en passant');
+  if (r.move.promo) tags.push('pawn promotion');
+  if (r.captured) tags.push('capture');
+  if (r.status.reason === 'checkmate') tags.push('checkmate'); else if (r.status.check) tags.push('check');
+  return { ply: i + 1, type: null, tags, facts: `${s.t === 'w' ? 'White' : 'Black'} ${NAMES[p.toLowerCase()]} to ${Chess.name(m.to)}.` };
+}
+function build(moves) {
+  let s = Chess.initial(); const states = [s], played = [];
+  for (const x of moves) { played.push({ from: x.f, to: x.t, promo: x.promo }); s = Chess.move(s, x.f, x.t, x.promo || 'q').state; states.push(s); }
+  return { states, played };
+}
+async function openReview(id, flip, replay) {
+  view = 'review'; G = null; bits = []; store.set('cpm_game', null); renderHeader(); sync();
+  $('#main').innerHTML = '<div class="narrow"><h1>Chess Assistant</h1><progress id="bar" max="1" value="0"></progress><p class="muted" id="prog">Loading your game…</p></div>';
+  const gone = () => view !== 'review';
+  try {
+    const d = await call('/history?game=' + id), R = build(d.moves);
+    if (d.saved) Object.assign(R, d.saved);
+    else {
+      R.marks = R.played.map((_, i) => judge(R.states, R.played, i)); R.notes = {}; R.plain = !!replay;
+      if (!replay) {
+        $('#prog').textContent = 'Your coach is reading the game…'; $('#bar').removeAttribute('value');
+        try {
+          const res = await call('/review', { gameId: id });
+          R.left = res.left;
+          for (const [ply, text] of Object.entries(res.notes)) {
+            const [type, ...rest] = String(text).split('|'), mark = R.marks[ply - 1];
+            if (!mark) continue;
+            mark.type = LABEL[type.trim()] ? type.trim() : null;
+            R.notes[ply] = rest.join('|');
+          }
+          await call('/save', { gameId: id, data: { marks: R.marks, notes: R.notes } });
+        } catch (e) { toast(e.message); }
+      }
+    }
+    if (!gone()) showReview(R, id, flip);
+  } catch (e) { if (!gone()) { toast(e.message); $('#prog').textContent = e.message; } }
+}
+function showReview(R, id, flip) {
+  let at = 0, timer = null;
+  $('#main').innerHTML = `<div class="game"><div class="boardcol"><div class="board"><div class="squares" id="rs"></div><div class="pieces" id="rp"></div><svg id="ra" viewBox="0 0 8 8"></svg></div></div>
+    <aside class="side rev"><h2>${R.plain ? 'Replay' : 'Game review'}</h2><div id="note" aria-live="polite"></div>
+    <div id="list">${R.marks.map(h => `<button class="mv t-${h.type}" data-p="${h.ply}">${h.ply % 2 ? (h.ply + 1) / 2 + '. ' : ''}${Chess.name(R.played[h.ply - 1].to)} ${MARK[h.type] || ''}</button>`).join('')}</div>
+    <div class="row nav"><button class="ghost" id="rprev">Previous</button><button id="rplay">Play</button><button class="ghost" id="rnext">Next</button></div>
+    ${R.plain ? '<button id="rai">Review with AI</button>' : ''}<button class="bare" id="rexit">My games</button>${R.left != null ? `<p class="muted">${R.left} reviews left today</p>` : ''}</aside></div>`;
+  const pos = (el, i) => { const n = flip ? 63 - i : i; el.style.left = n % 8 * 12.5 + '%'; el.style.top = (n >> 3) * 12.5 + '%'; };
+  const make = (p, i) => { const el = document.createElement('div'); el.className = 'piece'; el.innerHTML = pieceSVG(p); pos(el, i); $('#rp').appendChild(el); return el; };
+  let board = R.states[0].b, els = {};
+  [...board].forEach((p, i) => { if (p !== '.') els[i] = make(p, i); });
+  // Slides the pieces that moved, forwards or backwards.
+  const animate = next => {
+    const from = [], to = [], kept = {};
+    for (let i = 0; i < 64; i++) {
+      if (board[i] === next[i]) { if (els[i]) kept[i] = els[i]; continue; }
+      if (board[i] !== '.') from.push(i);
+      if (next[i] !== '.') to.push(i);
+    }
+    for (const i of to) {
+      let k = from.findIndex(j => board[j] === next[i]);
+      if (k < 0) k = from.findIndex(j => Chess.colorOf(board[j]) === Chess.colorOf(next[i]) && (board[j] + next[i]).toLowerCase().includes('p'));
+      if (k < 0) { kept[i] = make(next[i], i); continue; }
+      const j = from.splice(k, 1)[0], el = els[j];
+      pos(el, i); if (board[j] !== next[i]) el.innerHTML = pieceSVG(next[i]); kept[i] = el;
+    }
+    for (const j of from) { const el = els[j]; el.classList.add('gone'); setTimeout(() => el.remove(), 300); }
+    board = next; els = kept;
+    Object.values(els).forEach(el => { el.classList.remove('check'); el.querySelector('.crack')?.remove(); });
+  };
+  const xy = i => { const n = flip ? 63 - i : i; return [n % 8 + .5, (n >> 3) + .5]; };
+  const arrow = (m, c) => {
+    if (!m) return '';
+    const [x, y] = xy(m.from), [a, b] = xy(m.to), r = Math.atan2(b - y, a - x), p = (d, t) => `${a - d * Math.cos(r + t)},${b - d * Math.sin(r + t)}`;
+    return `<g stroke="${c}" fill="${c}" opacity=".85"><path d="M${x} ${y}L${p(.3, 0)}" stroke-width=".14"/><polygon stroke="none" points="${a},${b} ${p(.42, .5)} ${p(.42, -.5)}"/></g>`;
+  };
+  const draw = () => {
+    const s = R.states[at], m = R.played[at - 1], h = R.marks[at - 1], check = Chess.inCheck(s), king = Chess.kingSq(s.b, s.t);
+    let sq = '';
+    for (let n = 0; n < 64; n++) {
+      const i = flip ? 63 - n : n;
+      sq += `<div class="sq ${((n >> 3) + n % 8) % 2 ? 'd' : ''} ${m && (m.from === i || m.to === i) ? 'last' : ''} ${check && i === king ? 'incheck' : ''}"></div>`;
+    }
+    $('#rs').innerHTML = sq; animate(s.b);
+    if (check && els[king]) { els[king].classList.add('check'); els[king].firstChild.classList.add('body'); if (!Chess.allLegal(s).length) els[king].insertAdjacentHTML('beforeend', CRACK); }
+    $('#ra').innerHTML = h?.best ? arrow(h.best, '#35c759') + arrow(h.punish, '#ff4757') : '';
+    const [title, ...text] = String(h && R.notes[at] || '').split('|');
+    $('#note').innerHTML = h ? `<b class="t-${h.type}">${esc(text.length ? title : LABEL[h.type] || 'Move ' + Math.ceil(at / 2))}</b>
+      <div class="chips">${h.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div><p>${esc(text.join('|') || h.facts)}</p>` : '<p class="muted">Press Play or pick a move.</p>';
+    document.querySelectorAll('.mv').forEach(x => x.classList.toggle('on', +x.dataset.p === at));
+    const on = $('.mv.on'); if (on) $('#list').scrollTop = on.offsetTop - $('#list').offsetTop - 40;
+    $('#rprev').disabled = !at; $('#rnext').disabled = at === R.played.length;
+  };
+  const stop = () => { clearInterval(timer); timer = null; if ($('#rplay')) $('#rplay').textContent = 'Play'; };
+  const jump = n => { stop(); at = n; draw(); };
+  $('#rprev').onclick = () => jump(at - 1);
+  $('#rnext').onclick = () => jump(at + 1);
+  $('#list').onclick = e => { const x = e.target.closest('.mv'); if (x) jump(+x.dataset.p); };
+  $('#rplay').onclick = () => {
+    if (timer) return stop();
+    if (at === R.played.length) { at = 0; draw(); }
+    $('#rplay').textContent = 'Pause';
+    const t = timer = setInterval(() => { if (!$('#rplay') || view !== 'review' || at >= R.played.length) { clearInterval(t); return stop(); } at++; draw(); }, 1400);
+  };
+  if ($('#rai')) $('#rai').onclick = () => openReview(id, flip);
+  $('#rexit').onclick = () => { stop(); go('profile', me.username); };
+  draw();
+}
+async function myGames() {
+  const { games } = await call('/mygames');
+  const box = $('#mine'); if (!box) return;
+  box.innerHTML = games.map(g => `<div class="item card"><span class="tag ${g.outcome}">${g.outcome}</span>
+    <span class="grow">vs <b>${esc(g.opponent)}</b><br><span class="muted">${esc(g.reason)} · ${new Date(g.when).toLocaleDateString()}${g.reviewed ? ' · Reviewed' : ''}</span></span>
+    <button class="small ghost" data-g="${g.id}" data-f="${g.black ? 1 : ''}" data-r="1">Replay</button><button class="small" data-g="${g.id}" data-f="${g.black ? 1 : ''}">${g.reviewed ? 'Open review' : 'Review'}</button></div>`).join('') || '<p class="muted">No finished games yet.</p>';
+  box.querySelectorAll('[data-g]').forEach(x => x.onclick = () => openReview(+x.dataset.g, !!x.dataset.f, !!x.dataset.r));
+}
+const leaveGame = id => call('/leave', { gameId: id }).catch(() => {});
 
 /* ===== Live sync ===== */
 function showInvites(invites) {
