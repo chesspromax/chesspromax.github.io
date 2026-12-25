@@ -266,6 +266,12 @@ html.light .banner button.ghost{background:#ffffff22;color:#fff}
 html.light .mv,html.light .accs div{background:#2a236012}html.light .mv.on{background:var(--gold)}
 @media(max-width:860px){.review{--board:min(calc(100vw - 52px),560px);grid-template-columns:minmax(0,1fr)}.review .side{height:auto;min-height:0;overflow:visible}.review #note{max-height:none}#list{flex:none;max-height:220px}}
 .item.card{background:var(--surface);border:1px solid var(--line);margin-bottom:8px;flex-wrap:wrap}
+@media(min-width:861px){
+  main:has(.review){max-width:1600px;padding-left:32px;padding-right:32px}
+  .review{--board:min(calc(100vh - 190px),calc(100vw - 500px),720px);grid-template-columns:auto minmax(340px,520px);gap:clamp(24px,4vw,64px)}
+  .review .side{padding:18px;gap:14px}
+  .review #note{padding:20px}
+}
 </style>
 </head>
 <body>
@@ -807,27 +813,29 @@ function createCoach() {
         text.push(mine ? `Careful: ${playedSan} lets your opponent checkmate you with ${san(p, oppMates[0])}.` : `Big chance! After ${playedSan} you have checkmate with ${san(p, oppMates[0])}.`);
         if (bestInfo && mine && !(best.score < -IS_MATE)) text.push(`${bestInfo.san} would have kept your king safe.`);
       } else if (bad) {
-        key = cls !== 'inaccuracy' || !!(reply && reply.gain >= 2);
-        const oops = mine ? pickOne(['No worries,', 'Easy to miss:', 'Good lesson here:', 'Heads up:'], i) : 'Chance for you:';
+        // Mine: real errors. Theirs: only when it gives me something concrete.
+        key = mine ? cls !== 'inaccuracy' || !!(reply && reply.gain >= 1)
+          : !!(reply && (reply.gain >= 1 || (reply.tactic && reply.tactic.kind !== 'threat'))) || score < -IS_MATE || best.score > IS_MATE || cls === 'blunder';
+        const lead = t => mine ? (/^[a-h][x1-8]/.test(t) ? t : cap(t)) : `Chance for you: ${t}`;
         const loses = hung.find(h => reply && h.sq === reply.t);
         if (score < -IS_MATE) {
           head = mine ? 'Mate Is Coming' : 'You Can Mate!';
-          text.push(mine ? `${oops} this gives your opponent a forced checkmate in ${mateIn(score)}, starting with ${reply.san}.` : `${oops} you now have a forced checkmate in ${mateIn(score)}, starting with ${reply.san}.`);
+          text.push(mine ? lead(`this gives your opponent a forced checkmate in ${mateIn(score)}, starting with ${reply.san}.`) : lead(`you now have a forced checkmate in ${mateIn(score)}, starting with ${reply.san}.`));
         } else if (loses && reply.gain >= 1) {
           head = loses.type >= 4 ? (mine ? `${cap(NAME[loses.type])} In Danger` : `Grab The ${cap(NAME[loses.type])}!`) : loses.type === 1 ? (mine ? 'Loose Pawn' : 'Free Pawn!') : (mine ? 'Piece Left Hanging' : 'Free Piece!');
-          text.push(`${oops} ${ownerOf(mover)} ${NAME[loses.type]} on ${sqName(loses.sq)} can be won, because ${mine ? 'their' : 'your'} ${reply.hunter} can take it with ${reply.san}.`);
+          text.push(lead(`${ownerOf(mover)} ${NAME[loses.type]} on ${sqName(loses.sq)} can be won, because ${mine ? 'their' : 'your'} ${reply.hunter} can take it with ${reply.san}.`));
         } else if (reply && reply.tactic && reply.tactic.kind !== 'threat') {
           head = mine ? 'Walks Into Tactic' : 'Tactic Time!';
-          text.push(`${oops} ${reply.san} ${reply.tactic.text}.`);
+          text.push(lead(`${reply.san} ${reply.tactic.text}.`));
         } else if (best.score > IS_MATE) {
           head = mine ? 'Missed Forced Mate' : 'They Missed It';
           text.push(mine ? `You had a forced checkmate in ${mateIn(best.score)} starting with ${bestSan}.` : `Your opponent had a forced checkmate in ${mateIn(best.score)} and let it slip.`);
         } else if (bestInfo && bestInfo.gain >= 1 && victimType === 0) {
           head = mine ? 'Missed Free Material' : 'They Missed It';
-          text.push(mine ? `${oops} ${bestInfo.why} (${bestInfo.san}).` : `Your opponent overlooked ${bestInfo.san}, so you got away with one.`);
+          text.push(mine ? lead(`${bestInfo.why} (${bestInfo.san}).`) : `Your opponent overlooked ${bestInfo.san}, so you got away with one.`);
         } else {
           head = cls === 'blunder' ? 'Big Slip' : cls === 'mistake' ? 'Better Was There' : 'Slightly Loose';
-          text.push(`${oops} ${playedSan} ${cls === 'inaccuracy' ? 'is playable, but not the most accurate' : 'gives up a good part of ' + (mine ? 'your' : 'their') + ' position'}${reply ? `, and ${reply.san} is a strong answer` : ''}.`);
+          text.push(lead(`${playedSan} ${cls === 'inaccuracy' ? 'is playable, but not the most accurate' : 'gives up a good part of ' + (mine ? 'your' : 'their') + ' position'}${reply ? `, and ${reply.san} is a strong answer` : ''}.`));
         }
         if (bestInfo && !(bestInfo.gain >= 1 && head.startsWith('Missed Free'))) {
           if (mine) text.push(`${bestInfo.san} was stronger${bestInfo.why ? ` because ${bestInfo.why}` : ''}.`);
@@ -852,20 +860,20 @@ function createCoach() {
         } else if (victimType) {
           const big = victimType >= 4;
           if (free) {
-            head = big ? `${cap(NAME[victimType])} Captured!` : 'Free Piece!'; key = victimType > 1;
+            head = big ? `${cap(NAME[victimType])} Captured!` : 'Free Piece!'; key = !recapture && (mine || victimType >= 3);
             if (victimType === 1) head = mine ? 'Pawn Won' : 'Pawn Lost';
             if (recapture) head = 'Takes Back';
             text.push(mine ? `${nice} Your ${what} ${recapture ? 'takes back' : 'takes'} their ${NAME[victimType]} on ${sqName(x.t)}${recapture ? '' : ' and nothing can recapture'}.` : `Their ${what} ${recapture ? 'takes back' : 'takes'} your ${NAME[victimType]} on ${sqName(x.t)}${recapture ? '' : ', and you cannot recapture'}.`);
           } else {
             const even = PTS[victimType] === PTS[movedType];
             head = recapture ? 'Takes Back' : even ? 'Trade' : PTS[victimType] > PTS[movedType] ? (mine ? 'Winning Trade!' : 'Costly Trade') : 'Capture';
-            key = big || PTS[victimType] - PTS[movedType] >= 2;
+            key = !recapture && PTS[victimType] - PTS[movedType] >= 2;
             text.push(`${You} ${recapture ? 'take' + s + ' back' : 'capture' + s} the ${NAME[victimType]} on ${sqName(x.t)} with the ${what}${even ? ', an even swap' : ''}.`);
           }
         } else if (mFlag(m) === 2) {
           head = 'Castles'; text.push(mine ? 'Smart! Your king is tucked away and your rook joins the game.' : 'Their king gets to safety, so look for ways to open lines toward it.');
         } else if (check) {
-          head = 'Check!'; key = !mine || cls === 'best';
+          head = 'Check!';
           text.push(mine ? `Your ${piece(p, x.t)} checks the king from ${sqName(x.t)}.` : `Their ${piece(p, x.t)} checks your king from ${sqName(x.t)}${reply ? `, and ${reply.san} is a good way out` : ''}.`);
         } else {
           const rescued = hungBefore.find(h => h.sq === x.f);
@@ -874,14 +882,14 @@ function createCoach() {
           if (onlyMove) { head = 'Only Move'; text.push(`This was the only legal move${wasCheck ? ' to get out of check' : ''}.`); }
           else if (wasCheck) { head = 'Escapes Check'; text.push(`${You} deal${s} with the check using the ${what}.`); }
           else if (rescued && see(p, x.t) === 0) { head = 'Good Escape'; text.push(`${You} move${s} the threatened ${what} to safety on ${sqName(x.t)}.`); }
-          else if (targets.length && see(p, x.t) === 0) { head = 'Attacks A Piece'; text.push(mine ? `Your ${what} now attacks ${who(targets[0])}.` : `Their ${what} now attacks ${who(targets[0])}, so deal with that first.`); }
+          else if (targets.length && see(p, x.t) === 0) { head = mine ? 'Attacks A Piece' : 'Watch Out!'; key = !mine; text.push(mine ? `Your ${what} now attacks ${who(targets[0])}.` : `Their ${what} now attacks ${who(targets[0])}, so deal with that first.`); }
           else if ((movedType === 2 || movedType === 3) && (x.f >> 3) === home && i < 24) { head = 'Develops'; text.push(`${You} bring${s} a ${what} into the game on ${sqName(x.t)}.`); }
           else if (movedType === 1 && i < 12 && [27, 28, 35, 36].includes(x.t)) { head = 'Grabs The Centre'; text.push(`The pawn on ${sqName(x.t)} claims space in the middle and opens lines for ${mine ? 'your' : 'their'} pieces.`); }
           else if (movedType === 5 && i < 10) { head = 'Early Queen'; text.push(mine ? 'Your queen is out early, so watch that it does not get chased around.' : 'Their queen is out early, so try developing pieces while attacking it.'); }
           else { head = cls === 'best' ? 'Best Move' : cls === 'great' ? 'Solid Move' : 'Okay Move'; text.push(`${You} move${s} the ${what} to ${sqName(x.t)}.`); if (mine && bestInfo && cls === 'good' && i >= 8) text.push(`${bestInfo.san} was a touch stronger${bestInfo.why ? ` because ${bestInfo.why}` : ''}.`); }
         }
       }
-      if (newOpening && !key) { head = opening; text.unshift(`This is the ${opening}.`); }
+      if (!key) text = [];   // routine move: no comment
 
       // evaluation from White's side, for the bar and graph
       let ev;
@@ -1862,7 +1870,7 @@ async function openReview(id, flip, replay) {
     R.id = id; R.side = flip ? 'b' : 'w';
     const moves = d.moves.slice(0, R.sans.length);
     R.moves = moves;
-    if (d.saved?.v === 2) { R.notes = d.saved.notes; R.summary = d.saved.summary; R.ai = d.saved.ai; }
+    if (d.saved?.v === 3) { R.notes = d.saved.notes; R.summary = d.saved.summary; R.ai = d.saved.ai; }
     else if (!replay) {
       $('#ltitle').textContent = 'Your coach is studying the game…';
       const end = R.states[R.states.length - 1], st = Chess.status(end);
@@ -1882,7 +1890,7 @@ async function openReview(id, flip, replay) {
     if (R.fresh) { saveReview(R); polish(R); }
   } catch (e) { if (!gone()) { toast(e.message); $('#ltitle').textContent = e.message; $('#bar')?.remove(); } }
 }
-const saveReview = R => call('/save', { gameId: R.id, data: { v: 2, notes: R.notes, summary: R.summary, ai: R.ai } }).catch(() => {});
+const saveReview = R => call('/save', { gameId: R.id, data: { v: 3, notes: R.notes, summary: R.summary, ai: R.ai } }).catch(() => {});
 
 // Lets the AI reword the notes. Anything it adds that the engine did not say is thrown away.
 const faithful = (mine, ai) => {
@@ -1901,7 +1909,7 @@ async function polish(R) {
     if (res.v !== 2) throw new Error('Update the Cloudflare Worker to get AI wording.');
     for (const n of chosen) {
       const a = res.notes[n.ply];
-      if (a?.text && faithful(`${n.head} ${n.text} ${n.san}`, `${a.head || ''} ${a.text}`)) { n.head = String(a.head || n.head); n.text = String(a.text); }
+      if (a?.text && faithful(`${n.head} ${n.text} ${n.san}`, `${a.head || ''} ${a.text}`)) { n.head = String(a.head || n.head); n.text = String(a.text).replace(/\b(that's a |a )?good lesson( here)?\b[:!,.]?\s*/gi, ''); }
     }
     if (res.summary && faithful(facts + ' ' + chosen.map(n => n.text).join(' '), res.summary)) R.summary.text = res.summary;
     R.ai = true; R.left = res.left;
@@ -1983,7 +1991,7 @@ function showReview(R) {
     $('#rs').innerHTML = sq; animate(s.b);
     Object.values(els).forEach(el => { el.classList.remove('check'); el.querySelector('.crack')?.remove(); });
     if (check && els[king] && !Chess.allLegal(s).length) { els[king].classList.add('check'); els[king].insertAdjacentHTML('beforeend', CRACK); }
-    $('#ra').innerHTML = quiz ? '' : better ? arrow(n.best, '#35c759') : n?.reply ? arrow(n.reply, '#ff4757') : '';
+    $('#ra').innerHTML = quiz ? '' : better ? arrow(n.best, '#35c759') : n?.key && n.reply ? arrow(n.reply, '#ff4757') : '';
     if (n && !quiz && !better) {
       const [x, y] = xy(n.t);
       $('#rb').innerHTML = `<span class="pin" style="left:${Math.min(94, (x + .42) * 12.5)}%;top:${Math.max(4, (y - .42) * 12.5)}%">${badge(n.cls)}</span>`;
@@ -1993,9 +2001,9 @@ function showReview(R) {
     if (quiz) html = `<h3>Your turn: find a better move</h3><p>${esc(quiz.msg)}</p><div class="actions"><button class="small" data-c="show">Show answer</button><button class="small ghost" data-c="back">Back</button></div>`;
     else if (!full) html = at ? `<h3>${esc(R.sans[at - 1])}</h3><p class="muted">${at % 2 ? 'White' : 'Black'} played move ${Math.ceil(at / 2)}.</p>` : '<h3>Replay</h3><p class="muted">Press Play, pick a move, or use the arrow keys.</p>';
     else if (!n) html = summaryCard();
-    else html = `<div class="nhead">${badge(n.cls)}<div><h3>${esc(n.head)}</h3><span class="muted">${Math.ceil(at / 2)}${at % 2 ? '.' : '…'} ${esc(n.san)} · ${CLS[n.cls][1]}</span></div></div>
-      <p>${esc(better ? `The green arrow shows ${n.best.san}.` : n.text)}</p>
-      ${n.best ? `<div class="actions"><button class="small ghost" data-c="better">${better ? 'Back to the move' : 'Show better move'}</button>${(at % 2 ? 'w' : 'b') === R.side ? '<button class="small" data-c="try">Try it yourself</button>' : ''}</div>` : ''}`;
+    else html = `<div class="nhead">${badge(n.cls)}<div><h3>${esc(n.key ? n.head : n.san)}</h3><span class="muted">${Math.ceil(at / 2)}${at % 2 ? '.' : '…'} ${esc(n.san)} · ${CLS[n.cls][1]}</span></div></div>
+      ${n.key ? `<p>${esc(better ? `The green arrow shows ${n.best.san}.` : n.text)}</p>` : ''}
+      ${n.key && n.best ? `<div class="actions"><button class="small ghost" data-c="better">${better ? 'Back to the move' : 'Show better move'}</button>${(at % 2 ? 'w' : 'b') === R.side ? '<button class="small" data-c="try">Try it yourself</button>' : ''}</div>` : ''}`;
     $('#note').innerHTML = html + (R.polishing ? '<p class="muted working">Coach is polishing the wording…</p>' : R.left != null ? `<p class="muted">${R.left} AI rewrites left today</p>` : full && !R.ai && !n ? '<button class="bare small" data-c="ai">Rewrite with AI</button>' : '');
 
     document.querySelectorAll('.mv').forEach(x => x.classList.toggle('on', +x.dataset.p === at));
