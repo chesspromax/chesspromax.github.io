@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess Pro Max</title>
+<title>Chess Pro Max – Free online chess with friends and game review</title>
+<meta name="description" content="Chess Pro Max is a free online chess game. Play friends with a 5-digit code, chat, climb the leaderboard and review your games with a chess coach.">
 <style>
 :root{--bg:#141231;--surface:#1f1c46;--surface2:#29255a;--line:#ffffff17;--ink:#f3f1ff;--mute:#a7a2cf;
   --gold:#ffc44d;--gold2:#ff9f43;--teal:#3fd6c0;--red:#ff6b75;--light:#eef0f5;--dark:#8b99bb}
@@ -272,11 +273,38 @@ html.light .mv,html.light .accs div{background:#2a236012}html.light .mv.on{backg
   .review .side{padding:18px;gap:14px}
   .review #note{padding:20px}
 }
+.land-bar{display:flex;align-items:center;gap:8px;padding:8px 0}
+.land-bar .logo{margin:0;cursor:default}
+.feature{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:10px}
+.feature h3{margin-bottom:4px}.feature p{color:var(--mute);line-height:1.5}
+@media(max-width:420px){.land-bar .logo{font-size:15px}.land-bar .logo b{display:none}}
 </style>
 </head>
 <body>
 <header class="hidden" id="header"></header>
-<main id="main"></main>
+<main id="main"><div class="landing">
+  <div class="land-bar">
+    <div class="logo"><span data-knight></span>Chess Pro <b>MAX</b></div><span class="grow"></span>
+    <span data-theme-slot></span>
+    <button type="button" class="ghost small" data-auth="login">Log in</button>
+    <button type="button" class="small" data-auth="signup">Sign up</button>
+  </div>
+  <section class="hero"><div>
+    <h1>Chess Pro Max<br><em>Your move.</em></h1>
+    <p>Free online chess in your browser. Play a friend with a 5-digit code, then let the coach show you your chances and mistakes.</p>
+    <div class="times" data-times><button type="button" data-m="0">No clock</button><button type="button" data-m="3">3 min</button><button type="button" data-m="5">5 min</button><button type="button" data-m="10">10 min</button><button type="button" data-m="15">15 min</button></div>
+    <div class="cta"><button type="button" data-auth="signup">Start playing</button><button type="button" class="ghost" data-auth="login">I have an account</button></div>
+  </div><div data-showcase></div></section>
+  <section class="lower">
+    <div><h2>What you can do</h2>
+      <div class="feature"><h3>Play friends</h3><p>Share a game code or invite an online player. Chat while you play, or watch a match.</p></div>
+      <div class="feature"><h3>Review your games</h3><p>See good captures, threats to watch out for, blunders and better moves.</p></div>
+      <div class="feature"><h3>Climb the ranks</h3><p>Earn wins and experience points, and replay your saved matches.</p></div>
+    </div>
+    <div><h2>Top players</h2><div data-tops><p class="muted">Sign up and take the first spot.</p></div></div>
+  </section>
+  <noscript><p>Please turn on JavaScript to play.</p></noscript>
+</div></main>
 <div id="banners"></div>
 <div id="toast" class="hidden"></div>
 <canvas id="fx"></canvas>
@@ -1311,6 +1339,31 @@ function setupScreen() {
     <form id="f"><input id="u" placeholder="https://your-worker.workers.dev" required type="url"><button>Connect</button></form></div>`;
   $('#f').onsubmit = e => { e.preventDefault(); api = $('#u').value.trim().replace(/\/$/, ''); store.set('cpm_api', api); start(); };
 }
+const LANDING = $('#main').innerHTML;
+if (store.get('cpm_token')) $('#main').innerHTML = '';   // no flash for signed-in players
+function landing() {
+  $('#header').classList.add('hidden');
+  $('#header').innerHTML = '';
+  $('#main').innerHTML = LANDING;
+  const q = x => document.querySelector('.landing ' + x), qa = x => document.querySelectorAll('.landing ' + x);
+  const open = mode => api ? authScreen(mode) : setupScreen();
+  q('[data-knight]').outerHTML = pieceSVG('N');
+  q('[data-showcase]').outerHTML = showcase();
+  q('[data-theme-slot]').outerHTML = themeButton('landTheme');
+  $('#landTheme').onclick = toggleTheme;
+  qa('[data-auth]').forEach(b => b.onclick = () => open(b.dataset.auth));
+  // The chosen clock carries over to the signed-in home page.
+  const mins = +(store.get('cpm_mins') ?? 10);
+  qa('[data-m]').forEach(b => {
+    b.classList.toggle('on', +b.dataset.m === mins);
+    b.onclick = () => { store.set('cpm_mins', +b.dataset.m); qa('[data-m]').forEach(x => x.classList.toggle('on', x === b)); };
+  });
+  if (api) call('/leaderboard').then(({ users }) => {
+    const box = q('[data-tops]');
+    if (box && users.length) box.innerHTML = users.slice(0, 3).map((u, i) => `<div class="item"><span class="medal m${i + 1}">${i + 1}</span>${avatar(u.username)}
+      <span class="grow"><b>${esc(u.username)}</b></span><span class="nums"><span class="chip">${CROWN}${u.wins}</span><span class="chip">${BOLT}${u.exp}</span></span></div>`).join('');
+  }).catch(() => {});
+}
 function authScreen(mode = 'login') {
   $('#header').classList.add('hidden');
   $('#main').innerHTML = `${themeButton('authTheme')}<div class="auth"><div><h1>Chess Pro Max</h1>${showcase()}</div>
@@ -1318,8 +1371,10 @@ function authScreen(mode = 'login') {
     <form id="f"><input id="u" placeholder="Username" maxlength="16" autocomplete="username" required>
       <input id="p" type="password" placeholder="Password" autocomplete="${mode === 'login' ? 'current' : 'new'}-password" required>
       <div class="err" id="e"></div><button id="go">${mode === 'login' ? 'Log in' : 'Create account'}</button></form>
+    <button class="bare small" id="about">← About Chess Pro Max</button>
     ${API_URL ? '' : '<button class="bare small" id="srv">Change server</button>'}</div></div>`;
   $('#authTheme').onclick = toggleTheme;
+  $('#about').onclick = landing;
   $('#tl').onclick = () => authScreen('login');
   $('#ts').onclick = () => authScreen('signup');
   if ($('#srv')) $('#srv').onclick = setupScreen;
@@ -1333,7 +1388,7 @@ function authScreen(mode = 'login') {
 }
 function signOut() {
   token = null; me = null; G = null; rv = null; activeId = null; lobbySig = ''; store.set('cpm_token', null); store.set('cpm_game', null);
-  syncRun++; clearTimeout(syncTimer); poll?.abort(); $('#banners').innerHTML = ''; authScreen();
+  syncRun++; clearTimeout(syncTimer); poll?.abort(); $('#banners').innerHTML = ''; landing();
 }
 
 /* ===== Pages ===== */
@@ -2072,8 +2127,23 @@ async function myGames() {
   const box = $('#mine'); if (!box) return;
   box.innerHTML = games.map(g => `<div class="item card"><span class="tag ${g.outcome}">${g.outcome}</span>
     <span class="grow">vs <b>${esc(g.opponent)}</b><br><span class="muted">${esc(g.reason)} · ${new Date(g.when).toLocaleDateString()}${g.reviewed ? ' · Reviewed' : ''}</span></span>
-    <button class="small ghost" data-g="${g.id}" data-f="${g.black ? 1 : ''}" data-r="1">Replay</button><button class="small" data-g="${g.id}" data-f="${g.black ? 1 : ''}">${g.reviewed ? 'Open review' : 'Review'}</button></div>`).join('') || '<p class="muted">No finished games yet.</p>';
+    <button class="small ghost" data-g="${g.id}" data-f="${g.black ? 1 : ''}" data-r="1">Replay</button><button class="small" data-g="${g.id}" data-f="${g.black ? 1 : ''}">${g.reviewed ? 'Open review' : 'Review'}</button><button class="small danger" data-del="${g.id}">Delete</button></div>`).join('') || '<p class="muted">No finished games yet.</p>';
   box.querySelectorAll('[data-g]').forEach(x => x.onclick = () => openReview(+x.dataset.g, !!x.dataset.f, !!x.dataset.r));
+  // Two taps: the first asks, the second deletes.
+  box.querySelectorAll('[data-del]').forEach(x => x.onclick = async () => {
+    if (!x.dataset.sure) {
+      x.dataset.sure = 1; x.textContent = 'Delete forever?';
+      setTimeout(() => { delete x.dataset.sure; x.textContent = 'Delete'; }, 3000);
+      return;
+    }
+    x.disabled = true;
+    try {
+      await call('/delete', { gameId: +x.dataset.del });
+      x.closest('.item').remove();
+      if (!box.children.length) box.innerHTML = '<p class="muted">No finished games yet.</p>';
+      toast('Match deleted.');
+    } catch (e) { toast(e.message); x.disabled = false; }
+  });
 }
 const leaveGame = id => call('/leave', { gameId: id }).catch(() => {});
 
@@ -2150,8 +2220,8 @@ addEventListener('pagehide', () => {
 addEventListener('pageshow', e => { if (e.persisted) sync(); });
 
 async function start() {
+  if (!token) return landing();
   if (!api) return setupScreen();
-  if (!token) return authScreen();
   try {
     const { user } = await call('/profile');
     me = user;
