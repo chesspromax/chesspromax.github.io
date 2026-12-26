@@ -278,6 +278,22 @@ html.light .mv,html.light .accs div{background:#2a236012}html.light .mv.on{backg
 .feature{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:10px}
 .feature h3{margin-bottom:4px}.feature p{color:var(--mute);line-height:1.5}
 @media(max-width:420px){.land-bar .logo{font-size:15px}.land-bar .logo b{display:none}}
+#sd,#mi{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.68);animation:fxin .6s ease both;text-align:center;overflow:hidden}
+#sd{transition:opacity .7s}#sd.out{opacity:0}
+.sd-title{position:absolute;left:0;right:0;top:50%;translate:0 -50%;font-size:clamp(40px,10vw,110px);font-weight:900;color:#ff2b2b;text-shadow:0 0 12px #f00,0 0 40px #f00;transition:top .6s,scale .6s;animation:fxpop .5s ease backwards}
+.two .sd-title{top:73%;scale:.5}
+.sd-queen{position:absolute;left:50%;top:44%;width:min(42vmin,300px);aspect-ratio:1;translate:-50% -50%;scale:0;transition:scale .6s cubic-bezier(.2,1.6,.4,1)}
+.sd-queen i{position:absolute;inset:-45%;border-radius:50%;background:repeating-conic-gradient(rgba(255,210,60,.75) 0 10deg,transparent 10deg 30deg);-webkit-mask:radial-gradient(#000 25%,transparent 68%);mask:radial-gradient(#000 25%,transparent 68%);animation:fxspin 5s linear infinite}
+.sd-queen svg{position:relative;width:100%;height:100%;filter:drop-shadow(0 0 18px #ffd23c)}
+.sd-gold{position:absolute;left:0;right:0;top:82%;font-size:clamp(24px,5vw,44px);font-weight:900;color:#ffd23c;text-shadow:0 0 16px #ffb300;opacity:0;transition:opacity .5s .4s}
+.two .sd-queen{scale:1}.two .sd-gold{opacity:1}
+#mi{pointer-events:none;display:grid;place-items:center;animation:fxflash 2.6s ease both}
+#mi b{font-size:clamp(48px,13vw,140px);line-height:1;color:#fff;animation:fxpop .47s ease infinite alternate}
+#qhint{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:50;pointer-events:none;background:#ffd23c;color:#241a00;font-weight:800;padding:12px 20px;border-radius:99px;box-shadow:0 0 24px #ffb30088;white-space:nowrap}
+@keyframes fxin{from{opacity:0}}
+@keyframes fxflash{0%,100%{opacity:0}15%,75%{opacity:1}}
+@keyframes fxpop{from{scale:.85}to{scale:1.08}}
+@keyframes fxspin{to{rotate:360deg}}
 </style>
 </head>
 <body>
@@ -1395,7 +1411,7 @@ function signOut() {
 function go(to, arg) {
   if (to === 'home' && activeId) return openGame(activeId);   // Play always returns to your match
   if (G?.data?.status === 'over' && G.data.you) leaveGame(G.id);
-  view = to; G = null; rv = null; bits = []; document.title = 'Chess Pro Max'; lobbySig = ''; store.set('cpm_game', null); renderHeader();
+  stopParty(); $("#qhint")?.remove(); view = to; G = null; rv = null; bits = []; document.title = 'Chess Pro Max'; lobbySig = ''; store.set('cpm_game', null); renderHeader();
   if (to === 'home') home();
   if (to === 'board') leaderboard('wins');
   if (to === 'profile') profile(arg || me.username);
@@ -1491,6 +1507,7 @@ const profile = tryDo(async name => {
 
 /* ===== Match screen ===== */
 async function openGame(id) {
+  stopParty(); $('#qhint')?.remove();
   if (G?.data?.status === 'over' && G.data.you && G.id !== id) leaveGame(G.id);
   view = 'game'; bits = []; store.set('cpm_game', id);
   G = { id, v: 0, sig: '', data: null, chat: 0, sel: -1, flip: false, pieces: new Map(), busy: false, clocks: null, at: 0, online: {}, away: {}, spectators: 0, hist: [], viewAt: null, unread: 0, tab: store.get('cpm_tab') || 'moves', loadingMoves: false };
@@ -1610,7 +1627,9 @@ function boardInput() {
     return true;
   };
   squares.onpointerdown = e => {
-    if (e.button || !myTurn()) return;
+    if (e.button) return;
+    if (queenReady()) return placeQueen(under(e));
+    if (!myTurn()) return;
     const i = under(e), d = G.data;
     if (i < 0) return;
     if (G.sel >= 0 && tryMove(G.sel, i)) return;
@@ -1641,6 +1660,74 @@ function boardInput() {
   squares.onpointercancel = e => end(e, true);
 }
 
+/* ----- admin effects ----- */
+let fxBusy = false, party = null;
+const queenReady = () => {
+  const d = G?.data;
+  return !!d && view === 'game' && !fxBusy && !G.busy && G.viewAt === null && d.status === 'active' && !!d.you && !!d.queen?.includes(d.you);
+};
+async function placeQueen(sq) {
+  const game = G;
+  if (sq < 0) return;
+  if (game.data.state.b[sq] !== '.') return toast('Pick an empty square.');
+  game.busy = true;
+  try {
+    const res = await call('/place', { gameId: game.id, sq });
+    if (G !== game) return;
+    game.clocks = res.clocks; game.at = Date.now(); game.busy = false;
+    apply(res.game); sound.win();
+  } catch (e) { game.busy = false; toast(e.message); }
+}
+function runFx() {
+  const d = G.data, fx = d.fx, live = d.status === 'active';
+  if (live && fx?.type === 'sudden_death' && String(store.get('cpm_fx')) !== String(fx.id)) {
+    store.set('cpm_fx', fx.id); suddenDeath(d.you || fx.side);
+  }
+  if (live && fx?.type === 'moveit' && d.you && d.you !== fx.side) startParty(); else stopParty();
+  drawQueenHint();
+}
+function drawQueenHint() {
+  $('#qhint')?.remove();
+  if (!queenReady()) return;
+  document.body.insertAdjacentHTML('beforeend', '<div id="qhint">👑 Tap an empty square to place your queen</div>');
+}
+function suddenDeath(side) {
+  fxBusy = true;
+  const el = document.createElement('div'); el.id = 'sd';
+  el.innerHTML = `<div class="sd-title">SUDDEN DEATH</div><div class="sd-queen"><i></i>${pieceSVG(side === 'w' ? 'Q' : 'q')}</div><div class="sd-gold">+1 QUEEN</div>`;
+  document.body.appendChild(el);
+  sound.boom();
+  setTimeout(() => el.classList.add('two'), 1300);
+  setTimeout(() => sound.win(), 1600);
+  setTimeout(() => el.classList.add('out'), 4200);
+  setTimeout(() => { el.remove(); fxBusy = false; if (view === 'game' && G?.data) drawQueenHint(); }, 4900);
+}
+function startParty() {
+  if (party) return;
+  const el = document.createElement('div'); el.id = 'mi';
+  el.innerHTML = '<b>MOVE IT<br>MOVE IT</b>';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+  let beat = 0;
+  party = setInterval(() => {
+    const board = $('#board');
+    if (view !== 'game' || !board) return stopParty();
+    const big = beat % 2 === 0;
+    tone(big ? 75 : 190, .12, 0, big ? 'sine' : 'square', big ? .2 : .04);
+    if (beat % 4 === 3) tone(520, .08, .2, 'triangle', .06);
+    board.animate([{ scale: 1 }, { scale: big ? 1.06 : .93 }, { scale: 1 }], { duration: 440, easing: 'ease-out' });
+    // Every few beats a wave rolls across the board, left to right.
+    if (beat % 6 === 2) G.pieces.forEach((p, i) => p.animate(
+      [{ translate: '0 0' }, { translate: '0 -35%' }, { translate: '0 0' }],
+      { duration: 500, delay: (spot(i) % 8) * 100, easing: 'ease-in-out' }));
+    beat++;
+  }, 470);
+}
+function stopParty() {
+  clearInterval(party); party = null;
+  $('#mi')?.remove();
+}
+
 /* ----- move list and looking back ----- */
 function showTab(tab) {
   G.tab = tab; store.set('cpm_tab', tab);
@@ -1661,6 +1748,7 @@ async function loadMoves(game) {
 function drawMoves() {
   const d = G.data, box = $('#moves');
   if (!box || !d) return;
+  if (d.cheat) { box.innerHTML = '<p class="muted">Move list is off in admin games.</p>'; return; }
   if (G.hist.length !== d.plies) {
     box.innerHTML = `<p class="muted">${d.plies ? (G.noHistory ? 'Earlier moves are not available.' : 'Loading moves…') : 'No moves yet.'}</p>`;
     return;
@@ -1695,7 +1783,7 @@ async function play(from, to, promo) {
   // show it instantly, then let the server confirm
   const taken = { ...d.taken };
   if (r.captured) taken[d.you] += r.captured;
-  apply({ ...d, state: r.state, check: r.status.check, taken, plies: d.plies + 1,
+  apply({ ...d, fx: d.fx?.type === 'moveit' && d.fx.side !== d.you ? null : d.fx, state: r.state, check: r.status.check, taken, plies: d.plies + 1,
     last: { from, to, cap: r.captured, castle: r.move.castle } });
   try {
     const res = await call('/move', { gameId: game.id, from, to, promo });
@@ -1724,8 +1812,8 @@ function apply(d) {
     d.check ? sound.check() : d.last.cap ? sound.capture() : sound.move();
   } else if (d.state.b !== prev.state.b) { G.sel = -1; drawPieces(); }
   if (d.you) setActive(d.status === 'waiting' || d.status === 'active' ? d.id : null);
-  drawSquares(); drawInfo(); drawPlayers(); drawWaiting(); drawMoves();
-  if (G.hist.length !== d.plies && !G.busy) loadMoves(G);
+  drawSquares(); drawInfo(); drawPlayers(); drawWaiting(); drawMoves(); runFx();
+  if (!d.cheat && G.hist.length !== d.plies && !G.busy) loadMoves(G);
   document.title = d.status === 'active' && d.you === d.state.t ? '● Your turn · Chess Pro Max' : 'Chess Pro Max';
   if (d.status === 'over' && prev && prev.status !== 'over') finale(d);
   else if (d.status === 'over' && !prev) showResult(d);
