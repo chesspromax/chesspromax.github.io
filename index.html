@@ -294,6 +294,11 @@ html.light .mv,html.light .accs div{background:#2a236012}html.light .mv.on{backg
 @keyframes fxflash{0%,100%{opacity:0}15%,75%{opacity:1}}
 @keyframes fxpop{from{scale:.85}to{scale:1.08}}
 @keyframes fxspin{to{rotate:360deg}}
+.lv{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:800;font-style:normal;line-height:1.5;vertical-align:middle;white-space:nowrap;color:#241a00;background:linear-gradient(135deg,#ffd86b,#ff9f43);-webkit-text-fill-color:#241a00}
+.level{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:14px 0}
+.track{height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 6px}
+.track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffd86b,#ff6b8b);animation:lvfill 1.4s .15s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes lvfill{from{width:0}}
 </style>
 </head>
 <body>
@@ -760,6 +765,7 @@ function createCoach() {
 
     for (let i = 0; i < moves.length; i++) {
       const x = moves[i], mover = p.side, mine = mover === me;
+      for (const d of x.pre || []) p.b[d.sq] = 5 * d.side;   // bonus queen
       const choices = legal(p);
       const m = choices.find(c => mFrom(c) === x.f && mTo(c) === x.t && (!mPromo(c) || mPromo(c) === CODE[x.promo || 'q']));
       if (m === undefined) break;
@@ -1320,6 +1326,7 @@ function renderHeader() {
   h.innerHTML = `<div class="logo" data-go="home">${pieceSVG('N')}Chess Pro <b>MAX</b></div>
     <nav>${tab('home', 'Play', 'play')}${tab('board', 'Ranks', 'trophy')}${tab('profile', 'Profile', 'user')}</nav>
     <span class="grow"></span>
+    <span class="chip" id="cLv" title="${esc(me.username)}">Lv ${levelOf(me.exp)}</span>
     <span class="chip" id="cWins" title="Wins">${CROWN}<span>${me.wins}</span></span>
     <span class="chip" id="cExp" title="Exp">${BOLT}<span>${me.exp}</span></span>
     ${themeButton('theme')}
@@ -1333,6 +1340,7 @@ function renderHeader() {
 function updateStats(u) {
   const old = me; me = u;
   if (!old || !$('#cWins')) return renderHeader();
+  $('#cLv').textContent = `Lv ${levelOf(me.exp)}`;
   for (const [id, k] of [['#cWins', 'wins'], ['#cExp', 'exp']]) {
     if (u[k] === old[k]) continue;
     const el = $(id); el.lastElementChild.textContent = u[k];
@@ -1377,7 +1385,7 @@ function landing() {
   if (api) call('/leaderboard').then(({ users }) => {
     const box = q('[data-tops]');
     if (box && users.length) box.innerHTML = users.slice(0, 3).map((u, i) => `<div class="item"><span class="medal m${i + 1}">${i + 1}</span>${avatar(u.username)}
-      <span class="grow"><b>${esc(u.username)}</b></span><span class="nums"><span class="chip">${CROWN}${u.wins}</span><span class="chip">${BOLT}${u.exp}</span></span></div>`).join('');
+      <span class="grow"><b>${esc(u.username)}</b>${lv(u.exp)}</span><span class="nums"><span class="chip">${CROWN}${u.wins}</span><span class="chip">${BOLT}${u.exp}</span></span></div>`).join('');
   }).catch(() => {});
 }
 function authScreen(mode = 'login') {
@@ -1417,15 +1425,26 @@ function go(to, arg) {
   if (to === 'profile') profile(arg || me.username);
   sync();
 }
+/* ----- levels ----- */
+// Each level costs LEVEL_STEP more exp than the one before: 50, then 100, 150, 200…
+const LEVEL_STEP = 50;
+const levelStart = n => LEVEL_STEP * n * (n - 1) / 2;
+const levelOf = exp => Math.floor((1 + Math.sqrt(1 + 8 * (exp || 0) / LEVEL_STEP)) / 2);
+const lv = exp => `<span class="lv">Lv ${levelOf(exp)}</span>`;
+function levelBar(exp) {
+  const n = levelOf(exp), have = exp - levelStart(n), need = levelStart(n + 1) - levelStart(n);
+  return `<div class="level"><div class="row"><b>Level ${n}</b><span class="grow"></span><span class="muted">${have} / ${need} exp</span></div>
+    <div class="track"><i style="width:${100 * have / need}%"></i></div><small class="muted">${need - have} exp to level ${n + 1}</small></div>`;
+}
 const playerRow = (u, i) => `<div class="item">${i != null ? `<span class="medal ${i < 3 ? 'm' + (i + 1) : ''}">${i + 1}</span>` : ''}${avatar(u.username)}
-  <span class="grow link" data-p="${esc(u.username)}">${esc(u.username)}${u.username === me.username ? ' (you)' : ''}</span>
+  <span class="grow link" data-p="${esc(u.username)}">${esc(u.username)}${lv(u.exp)}${u.username === me.username ? ' (you)' : ''}</span>
   <span class="nums"><span class="chip">${CROWN}${u.wins}</span><span class="chip">${BOLT}${u.exp}</span></span></div>`;
 const linkPlayers = () => document.querySelectorAll('#main [data-p]').forEach(el => el.onclick = () => go('profile', el.dataset.p));
 let topCache = { at: 0, users: [] };
 function home() {
   const mins = +(store.get('cpm_mins') ?? 10);
   $('#main').innerHTML = `<section class="hero"><div>
-      <h1>Your move,<br><em>${esc(me.username)}</em></h1>
+      <h1>Your move,<br><em>${esc(me.username)}</em>${lv(me.exp)}</h1>
       <p>Start a match as white, or enter a friend's 5-digit code to join or watch.</p>
       <div class="times" id="times">${[0, 3, 5, 10, 15].map(m => `<button data-m="${m}" class="${m === mins ? 'on' : ''}">${m ? m + ' min' : 'No clock'}</button>`).join('')}</div>
       <div class="cta"><button id="create">${icon('plus')}New game</button>
@@ -1452,7 +1471,7 @@ function home() {
   tryDo(async () => {
     const g = (await call('/mygames')).games[0], box = $('#lastgame');
     if (!g || !box) return;
-    box.innerHTML = `<div class="item card"><span class="tag ${g.outcome}">${g.outcome}</span><span class="grow">Last game vs <b>${esc(g.opponent)}</b> <span class="muted">· ${esc(g.reason)}</span></span><button class="small">${g.reviewed ? 'Open review' : 'Review it'}</button></div>`;
+    box.innerHTML = `<div class="item card"><span class="tag ${g.outcome}">${g.outcome}</span><span class="grow">Last game vs <b>${esc(g.opponent)}</b>${lv(g.exp)} <span class="muted">· ${esc(g.reason)}</span></span><button class="small">${g.reviewed ? 'Open review' : 'Review it'}</button></div>`;
     box.querySelector('button').onclick = () => openReview(g.id, g.black);
   })();
   searchBox($('#q'), $('#res'), u => `<button class="small ghost" data-a="${esc(u.username)}" ${u.online ? '' : 'disabled'}>${u.online ? 'Challenge' : 'Offline'}</button>`,
@@ -1474,7 +1493,7 @@ function searchBox(input, list, button, action) {
       const q = input.value.trim(), { users } = q ? await call('/search?q=' + encodeURIComponent(q)) : { users: [] };
       if (input.value.trim() !== q) return;
       list.innerHTML = users.map(u => `<div class="item"><span class="dot ${u.online ? 'on' : ''}"></span>${avatar(u.username)}
-        <span class="grow link" data-p="${esc(u.username)}">${esc(u.username)}</span>${button(u)}</div>`).join('')
+        <span class="grow link" data-p="${esc(u.username)}">${esc(u.username)}${lv(u.exp)}</span>${button(u)}</div>`).join('')
         || (q ? '<p class="muted" style="padding:10px 4px">No player with that name.</p>' : '');
       list.querySelectorAll('[data-p]').forEach(el => el.onclick = () => go('profile', el.dataset.p));
       list.querySelectorAll('[data-a]').forEach(el => el.onclick = tryDo(() => action(el.dataset.a)));
@@ -1484,7 +1503,7 @@ function searchBox(input, list, button, action) {
 const leaderboard = tryDo(async by => {
   const { users } = await call('/leaderboard?by=' + by);
   if (view !== 'board') return;
-  const podium = users.slice(0, 3).map((u, i) => `<div class="step p${i + 1}" data-p="${esc(u.username)}">${avatar(u.username)}<b>${esc(u.username)}</b>
+  const podium = users.slice(0, 3).map((u, i) => `<div class="step p${i + 1}" data-p="${esc(u.username)}">${avatar(u.username)}<b>${esc(u.username)}</b>${lv(u.exp)}
     <div class="plinth"><span class="medal m${i + 1}">${i + 1}</span><span class="chip">${by === 'exp' ? BOLT + u.exp : CROWN + u.wins}</span></div></div>`).join('');
   $('#main').innerHTML = `<div class="narrow"><div class="head"><h1>Leaderboard</h1>
     <div class="seg"><button class="${by === 'wins' ? 'on' : ''}" id="bw">${CROWN}Wins</button><button class="${by === 'exp' ? 'on' : ''}" id="be">${BOLT}Exp</button></div></div>
@@ -1497,11 +1516,12 @@ const profile = tryDo(async name => {
   if (view !== 'profile') return;
   const fig = (v, l, ic = '') => `<div class="figure"><strong>${ic}${v}</strong><span class="muted">${l}</span></div>`;
   const total = u.wins + u.losses + u.draws;
-  $('#main').innerHTML = `<div class="narrow"><div class="profile-top">${avatar(u.username, true)}<h1>${esc(u.username)}</h1>
+  $('#main').innerHTML = `<div class="narrow"><div class="profile-top">${avatar(u.username, true)}<h1>${esc(u.username)}${lv(u.exp)}</h1>
       <div class="muted row" style="gap:7px"><span class="dot ${u.online ? 'on' : ''}"></span>${u.online ? 'Online' : 'Offline'} · joined ${new Date(u.joined).toLocaleDateString()}</div></div>
+    ${levelBar(u.exp)}
     <div class="figures">${fig(u.wins, 'Wins', CROWN)}${fig(u.exp, 'Exp', BOLT)}${fig('#' + rank, 'Rank')}${fig(u.losses, 'Losses')}${fig(u.draws, 'Draws')}${fig(total ? Math.round(u.wins / total * 100) + '%' : '–', 'Win rate')}</div>
     <h2>${u.username === me.username ? 'My games' : 'Recent games'}</h2><div id="mine">${recent.map(g => `<div class="item"><span class="tag ${g.outcome}">${g.outcome}</span>
-      <span class="grow">vs <b>${esc(g.opponent)}</b></span><span class="muted">${esc(g.reason)}</span></div>`).join('') || '<p class="muted">No finished games yet.</p>'}</div></div>`;
+      <span class="grow">vs <b>${esc(g.opponent)}</b>${lv(g.exp)}</span><span class="muted">${esc(g.reason)}</span></div>`).join('') || '<p class="muted">No finished games yet.</p>'}</div></div>`;
   if (u.username === me.username) await myGames();
 });
 
@@ -1748,12 +1768,11 @@ async function loadMoves(game) {
 function drawMoves() {
   const d = G.data, box = $('#moves');
   if (!box || !d) return;
-  if (d.cheat) { box.innerHTML = '<p class="muted">Move list is off in admin games.</p>'; return; }
   if (G.hist.length !== d.plies) {
     box.innerHTML = `<p class="muted">${d.plies ? (G.noHistory ? 'Earlier moves are not available.' : 'Loading moves…') : 'No moves yet.'}</p>`;
     return;
   }
-  const { sans } = replayMoves(G.hist), cur = G.viewAt ?? d.plies;
+  const { sans } = replayMoves(G.hist, d.drops), cur = G.viewAt ?? d.plies;
   box.innerHTML = sans.map((x, i) => `${i % 2 ? '' : `<span class="num">${i / 2 + 1}.</span>`}<button class="mv ${cur === i + 1 ? 'on' : ''}" data-p="${i + 1}">${esc(x)}</button>`).join('') || '<p class="muted">No moves yet.</p>';
   const on = box.querySelector('.on');
   if (on) box.scrollTop = on.offsetTop - box.offsetTop - box.clientHeight / 2;
@@ -1763,7 +1782,7 @@ function viewPly(n) {
   if (!d || G.hist.length !== d.plies) return;
   n = Math.max(0, Math.min(d.plies, n));
   G.viewAt = n === d.plies ? null : n; G.sel = -1;
-  G.shown = G.viewAt === null ? null : replayMoves(G.hist.slice(0, n)).states.at(-1);
+  G.shown = G.viewAt === null ? null : replayMoves(G.hist.slice(0, n), d.drops).states.at(-1);
   drawPieces(); drawSquares(); drawMoves();
 }
 const browse = v => { const cur = G.viewAt ?? G.data?.plies ?? 0; viewPly(v === 'first' ? 0 : v === 'prev' ? cur - 1 : v === 'next' ? cur + 1 : 1e9); };
@@ -1813,7 +1832,7 @@ function apply(d) {
   } else if (d.state.b !== prev.state.b) { G.sel = -1; drawPieces(); }
   if (d.you) setActive(d.status === 'waiting' || d.status === 'active' ? d.id : null);
   drawSquares(); drawInfo(); drawPlayers(); drawWaiting(); drawMoves(); runFx();
-  if (!d.cheat && G.hist.length !== d.plies && !G.busy) loadMoves(G);
+  if (G.hist.length !== d.plies && !G.busy) loadMoves(G);
   document.title = d.status === 'active' && d.you === d.state.t ? '● Your turn · Chess Pro Max' : 'Chess Pro Max';
   if (d.status === 'over' && prev && prev.status !== 'over') finale(d);
   else if (d.status === 'over' && !prev) showResult(d);
@@ -1867,7 +1886,7 @@ function drawPlayers() {
     const p = side === 'w' ? d.white : d.black, el = $(sel);
     const taken = [...d.taken[side]].sort((a, b) => 'pnbrq'.indexOf(a.toLowerCase()) - 'pnbrq'.indexOf(b.toLowerCase()));
     el.classList.toggle('turn', d.status === 'active' && d.state.t === side);
-    el.innerHTML = p ? `${avatar(p.username)}<div class="grow"><div class="row" style="gap:7px"><b>${esc(p.username)}</b><span class="dot ${G.online[side] ? 'on' : ''}"></span></div><div class="row" style="gap:6px"><div class="caps">${taken.map(pieceSVG).join('')}</div>${(side === 'w' ? lead : -lead) > 0 ? `<span class="lead">+${Math.abs(lead)}</span>` : ''}</div></div>
+    el.innerHTML = p ? `${avatar(p.username)}<div class="grow"><div class="row" style="gap:7px"><b>${esc(p.username)}</b>${lv(p.exp)}<span class="dot ${G.online[side] ? 'on' : ''}"></span></div><div class="row" style="gap:6px"><div class="caps">${taken.map(pieceSVG).join('')}</div>${(side === 'w' ? lead : -lead) > 0 ? `<span class="lead">+${Math.abs(lead)}</span>` : ''}</div></div>
         <span class="turnmark">${d.you === side ? 'Your turn' : 'To move'}</span>${d.minutes ? `<span class="clock" data-s="${side}"></span>` : ''}`
       : '<span class="muted">Waiting for an opponent…</span>';
   }
@@ -1954,7 +1973,7 @@ function addChat(list) {
     G.chat = m.id;
     const el = document.createElement('div'), who = document.createElement('small');
     el.className = 'msg' + (m.username === me.username ? ' me' : '');
-    who.textContent = m.username + (m.role === 'spectator' ? ' · spectator' : '');
+    who.textContent = `${m.username} · Lv ${levelOf(m.exp)}` + (m.role === 'spectator' ? ' · spectator' : '');
     el.append(who, m.text); log.appendChild(el);
     if (G.tab !== 'chat' && m.username !== me.username) $('#unread').textContent = ++G.unread;
   }
@@ -1970,14 +1989,20 @@ const badge = c => c ? `<i class="badge c-${c}" title="${CLS[c][1]}">${CLS[c][0]
 let rv = null;   // the open review screen
 
 // Positions and notation for a list of {f,t,promo}.
-function replayMoves(moves) {
+function replayMoves(moves, drops = []) {
   let s = Chess.initial();
   const p = C.start(), states = [s], sans = [];
+  // Put down any bonus queens that arrived after n moves.
+  const place = n => drops.filter(d => d.ply === n).forEach(d => {
+    s = { ...s, b: s.b.slice(0, d.sq) + (d.side > 0 ? 'Q' : 'q') + s.b.slice(d.sq + 1), hist: [] };
+    p.b[d.sq] = 5 * d.side; states[states.length - 1] = s;
+  });
+  place(0);
   for (const m of moves) {
     const r = Chess.move(s, m.f, m.t, m.promo || 'q');
     const code = C.legal(p).find(c => C.mFrom(c) === m.f && C.mTo(c) === m.t && (!C.mPromo(c) || C.mPromo(c) === { n: 2, b: 3, r: 4, q: 5 }[m.promo || 'q']));
     if (!r || code === undefined) break;
-    sans.push(C.san(p, code)); C.make(p, code); s = r.state; states.push(s);
+    sans.push(C.san(p, code)); C.make(p, code); s = r.state; states.push(s); place(sans.length);
   }
   return { states, sans };
 }
@@ -2009,9 +2034,9 @@ async function openReview(id, flip, replay) {
   try {
     const d = await call('/history?game=' + id);
     if (gone()) return;
-    const R = replayMoves(d.moves);
+    const R = replayMoves(d.moves, d.drops);
     R.id = id; R.side = flip ? 'b' : 'w';
-    const moves = d.moves.slice(0, R.sans.length);
+    const moves = d.moves.slice(0, R.sans.length).map((m, i) => ({ ...m, pre: (d.drops || []).filter(x => x.ply === i) }));
     R.moves = moves;
     if (d.saved?.v === 3) { R.notes = d.saved.notes; R.summary = d.saved.summary; R.ai = d.saved.ai; }
     else if (!replay) {
@@ -2214,7 +2239,7 @@ async function myGames() {
   const { games } = await call('/mygames');
   const box = $('#mine'); if (!box) return;
   box.innerHTML = games.map(g => `<div class="item card"><span class="tag ${g.outcome}">${g.outcome}</span>
-    <span class="grow">vs <b>${esc(g.opponent)}</b><br><span class="muted">${esc(g.reason)} · ${new Date(g.when).toLocaleDateString()}${g.reviewed ? ' · Reviewed' : ''}</span></span>
+    <span class="grow">vs <b>${esc(g.opponent)}</b>${lv(g.exp)}<br><span class="muted">${esc(g.reason)} · ${new Date(g.when).toLocaleDateString()}${g.reviewed ? ' · Reviewed' : ''}</span></span>
     <button class="small ghost" data-g="${g.id}" data-f="${g.black ? 1 : ''}" data-r="1">Replay</button><button class="small" data-g="${g.id}" data-f="${g.black ? 1 : ''}">${g.reviewed ? 'Open review' : 'Review'}</button><button class="small danger" data-del="${g.id}">Delete</button></div>`).join('') || '<p class="muted">No finished games yet.</p>';
   box.querySelectorAll('[data-g]').forEach(x => x.onclick = () => openReview(+x.dataset.g, !!x.dataset.f, !!x.dataset.r));
   // Two taps: the first asks, the second deletes.
@@ -2242,7 +2267,7 @@ function showInvites(invites) {
   for (const inv of invites) {
     if (box.querySelector(`[data-id="${inv.id}"]`)) continue;
     const el = document.createElement('div'); el.className = 'banner'; el.dataset.id = inv.id;
-    el.innerHTML = `${avatar(inv.from)}<span class="grow"><b>${esc(inv.from)}</b> invited you to play${inv.minutes ? ` · ${inv.minutes} min` : ''}</span>
+    el.innerHTML = `${avatar(inv.from)}<span class="grow"><b>${esc(inv.from)}</b>${lv(inv.exp)} invited you to play${inv.minutes ? ` · ${inv.minutes} min` : ''}</span>
       <button class="small" data-y>Join</button><button class="small ghost" data-n aria-label="Decline">${icon('close')}</button>`;
     el.querySelector('[data-y]').onclick = tryDo(async () => { el.remove(); await call('/join', { gameId: inv.gameId }); openGame(inv.gameId); });
     el.querySelector('[data-n]').onclick = tryDo(async () => { el.remove(); await call('/decline', { id: inv.id }); });
