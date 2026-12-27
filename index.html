@@ -299,6 +299,19 @@ html.light .mv,html.light .accs div{background:#2a236012}html.light .mv.on{backg
 .track{height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 6px}
 .track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffd86b,#ff6b8b);animation:lvfill 1.4s .15s cubic-bezier(.2,.8,.2,1) backwards}
 @keyframes lvfill{from{width:0}}
+.fly{position:fixed;z-index:1000;pointer-events:none;translate:-50% -50%;white-space:nowrap;font-weight:900}
+.fly.spark{color:#ffd23c;font-size:20px}.fly.gain{color:#ffd23c;font-size:22px;text-shadow:0 2px 6px #000}
+.fly.react{font-size:64px;color:#fff;text-shadow:0 3px 10px #000a}
+.fly.up{font-size:clamp(30px,7vw,64px);color:#ffd23c;text-shadow:0 0 24px #ff9f43,0 3px 8px #000}
+.quest{margin-top:10px}.quest .track{height:8px;margin:5px 0 0}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:18px}
+.badges div{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 6px;opacity:.4;filter:grayscale(1)}
+.badges div.got{opacity:1;filter:none;border-color:#ffb84d}.badges em{font-style:normal;font-size:12px;font-weight:800;color:#ff9f43}.badges span{font-size:30px}.badges small{color:var(--mute)}
+.streak{margin-left:10px;font-weight:800;color:#ff9f43}
+.chestrow{gap:12px;margin-top:14px;align-items:center}
+.chest{font-size:30px;line-height:1;padding:10px 14px}.chest:disabled{opacity:.45}
+.chest.ready{opacity:1;animation:chest .7s ease-in-out infinite;box-shadow:0 0 26px #ffb300}
+@keyframes chest{25%{rotate:-9deg;scale:1.08}75%{rotate:9deg;scale:1.08}}
 </style>
 </head>
 <body>
@@ -1339,6 +1352,7 @@ function renderHeader() {
 }
 function updateStats(u) {
   const old = me; me = u;
+  if (old && levelOf(u.exp) > levelOf(old.exp)) levelUp(levelOf(u.exp));
   if (!old || !$('#cWins')) return renderHeader();
   $('#cLv').textContent = `Lv ${levelOf(me.exp)}`;
   for (const [id, k] of [['#cWins', 'wins'], ['#cExp', 'exp']]) {
@@ -1425,6 +1439,80 @@ function go(to, arg) {
   if (to === 'profile') profile(arg || me.username);
   sync();
 }
+/* ----- fun extras ----- */
+const rankOf = n => [[17, '♚ King'], [12, '♛ Queen'], [8, '♜ Rook'], [5, '♝ Bishop'], [3, '♞ Knight'], [1, '♟ Pawn']].find(r => n >= r[0])[1];
+function fly(text, x, y, cls = '', dx = 0, dy = -120, ms = 1400) {
+  const el = document.createElement('div');
+  el.className = 'fly ' + cls; el.textContent = text; el.style.left = x + 'px'; el.style.top = y + 'px';
+  document.body.appendChild(el);
+  el.animate([{ translate: '-50% -50%', scale: .4, opacity: 0 }, { opacity: 1, scale: 1.2, offset: .2 },
+    { translate: `calc(-50% + ${dx}px) calc(-50% + ${dy}px)`, scale: 1, opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => el.remove();
+}
+const burst = (x, y, n, spread, marks) => {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, r = spread * (.4 + Math.random() * .6);
+    fly(marks[i % marks.length], x, y, 'spark', Math.cos(a) * r, Math.sin(a) * r, 700 + Math.random() * 600);
+  }
+};
+function captureFx(prev, d) {
+  const board = $('#board');
+  if (!board || !d.last) return;
+  const box = board.getBoundingClientRect(), i = spot(d.last.to), size = box.width / 8;
+  const x = box.left + (i % 8 + .5) * size, y = box.top + (Math.floor(i / 8) + .5) * size;
+  burst(x, y, 10, size * 1.4, ['✦', '•', '★']);
+  const took = prev.state.b[d.last.to] === '.' ? 'p' : prev.state.b[d.last.to].toLowerCase();
+  G.streak = d.plies - (G.lastCap || -9) === 1 ? G.streak + 1 : 1; G.lastCap = d.plies;
+  if (took === 'q') shout('👑 QUEEN DOWN!');
+  else if (G.streak > 1) shout(['⚔️ TRADE!', '🔥 BLOODBATH!', '💥 CHAOS!'][Math.min(G.streak - 2, 2)]);
+  if (d.you && d.state.t !== d.you) fly(`+${{ p: 1, n: 3, b: 3, r: 5, q: 8 }[took] || 0} exp`, x, y, 'gain');
+}
+function levelUp(n) {
+  burst(innerWidth / 2, innerHeight / 2, 60, Math.min(innerWidth, 700) / 2, ['🎉', '✦', '★', '♛']);
+  fly(`LEVEL ${n}! ${rankOf(n)}`, innerWidth / 2, innerHeight / 2, 'up', 0, -60, 3000);
+  sound.win();
+}
+const REACTIONS = ['👍', '👏', '😀', '😂', '😮', '😢', '😎', '🔥', '♟️', '🤝', 'GG'];
+const achievementGrid = list => `<h2>Achievements <small class="muted">${list.filter(a => a.have >= a.goal).length} / ${list.length}</small></h2>
+  <div class="badges">${list.map(a => `<div class="${a.have >= a.goal ? 'got' : ''}"><span>${a.icon}</span><b>${esc(a.name)}</b><small>${a.have} / ${a.goal}</small><em>${a.have >= a.goal ? '✓ ' : ''}+${a.exp} exp</em></div>`).join('')}</div>`;
+const cheer = (list = []) => list.forEach((a, i) => setTimeout(() => {
+  fly(`🏆 ${a.name} +${a.exp} exp`, innerWidth / 2, innerHeight * .6, 'gain', 0, -110, 2600); sound.ping();
+}, i * 600));
+const loadQuests = tryDo(async () => {
+  const data = await call('/quests');
+  const seen = String(store.get('cpm_done') || '');
+  data.quests.filter(q => q.done && !seen.includes(data.day + q.id)).forEach((q, i) => setTimeout(() => {
+    fly(`✅ ${q.name} +${q.exp}`, innerWidth / 2, innerHeight * .7, 'gain', 0, -90, 2600); sound.ping();
+  }, i * 700));
+  store.set('cpm_done', data.quests.filter(q => q.done).map(q => data.day + q.id).join(','));
+  drawQuests(data);
+  cheer(data.unlocked);
+});
+function drawQuests({ quests, streak, chest, canReroll }) {
+  const box = $('#quests');
+  if (!box) return;
+  const left = 864e5 - Date.now() % 864e5, hrs = Math.floor(left / 36e5), min = Math.floor(left / 6e4) % 60;
+  box.innerHTML = `<div class="level"><div class="row"><b>🎯 Daily quests</b><span class="streak">🔥 ${streak} day${streak === 1 ? '' : 's'}</span><span class="grow"></span><small class="muted">New in ${hrs}h ${min}m</small></div>
+    ${quests.map(q => `<div class="quest"><div class="row"><span>${q.done ? '✅ ' : ''}${q.name}</span><span class="grow"></span><span class="muted">${q.have}/${q.goal} · +${q.exp} exp</span></div>
+    <div class="track"><i style="width:${100 * q.have / q.goal}%"></i></div></div>`).join('')}
+    <div class="row chestrow"><button class="chest ${chest}" id="chest" ${chest === 'ready' ? '' : 'disabled'}>${chest === 'open' ? '✨' : '🎁'}</button>
+    <span class="grow">${chest === 'ready' ? '<b>Tap your mystery chest!</b>' : chest === 'open' ? 'Chest opened. Come back tomorrow.' : 'Finish all 3 for a mystery chest. Longer streak, bigger prize.'}</span>
+    ${canReroll ? '<button class="ghost small" id="reroll">🎲 Reroll</button>' : ''}</div></div>`;
+  $('#chest').onclick = tryDo(async () => {
+    const btn = $('#chest'); btn.disabled = true;
+    const { exp, jackpot } = await call('/chest', {});
+    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top;
+    burst(x, y, jackpot ? 90 : 35, jackpot ? 420 : 220, ['✦', '★', '🪙', '🎉']);
+    fly(`${jackpot ? 'JACKPOT! ' : ''}+${exp} exp`, x + 110, y, 'up', 0, -110, 2800); sound.win();
+    loadQuests();
+  });
+  if (canReroll) $('#reroll').onclick = tryDo(async () => drawQuests(await call('/reroll', {})));
+}
+// Big call-outs during a game.
+const shout = (text, delay = 0) => setTimeout(() => {
+  const r = $('#board')?.getBoundingClientRect();
+  if (r) fly(text, r.left + r.width / 2, r.top + r.height / 2, 'up', 0, -50, 1500);
+}, delay);
+
 /* ----- levels ----- */
 // Each level costs LEVEL_STEP more exp than the one before: 50, then 100, 150, 200…
 const LEVEL_STEP = 50;
@@ -1433,7 +1521,7 @@ const levelOf = exp => Math.floor((1 + Math.sqrt(1 + 8 * (exp || 0) / LEVEL_STEP
 const lv = exp => `<span class="lv">Lv ${levelOf(exp)}</span>`;
 function levelBar(exp) {
   const n = levelOf(exp), have = exp - levelStart(n), need = levelStart(n + 1) - levelStart(n);
-  return `<div class="level"><div class="row"><b>Level ${n}</b><span class="grow"></span><span class="muted">${have} / ${need} exp</span></div>
+  return `<div class="level"><div class="row"><b>Level ${n} · ${rankOf(n)}</b><span class="grow"></span><span class="muted">${have} / ${need} exp</span></div>
     <div class="track"><i style="width:${100 * have / need}%"></i></div><small class="muted">${need - have} exp to level ${n + 1}</small></div>`;
 }
 const playerRow = (u, i) => `<div class="item">${i != null ? `<span class="medal ${i < 3 ? 'm' + (i + 1) : ''}">${i + 1}</span>` : ''}${avatar(u.username)}
@@ -1451,6 +1539,7 @@ function home() {
         <form class="joinbar" id="join"><input id="code" inputmode="numeric" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Game code"><button class="ghost">Join</button></form></div>
     </div>${showcase()}</section>
     <div id="lastgame"></div>
+    <div id="quests"></div>
     <section class="lower">
       <div><h2>Challenge a player</h2><div class="search">${icon('search')}<input id="q" placeholder="Search a username" maxlength="16" autocomplete="off"></div><div id="res"></div></div>
       <div><h2>Top players</h2><div id="tops"></div></div>
@@ -1474,6 +1563,7 @@ function home() {
     box.innerHTML = `<div class="item card"><span class="tag ${g.outcome}">${g.outcome}</span><span class="grow">Last game vs <b>${esc(g.opponent)}</b>${lv(g.exp)} <span class="muted">· ${esc(g.reason)}</span></span><button class="small">${g.reviewed ? 'Open review' : 'Review it'}</button></div>`;
     box.querySelector('button').onclick = () => openReview(g.id, g.black);
   })();
+  loadQuests();
   searchBox($('#q'), $('#res'), u => `<button class="small ghost" data-a="${esc(u.username)}" ${u.online ? '' : 'disabled'}>${u.online ? 'Challenge' : 'Offline'}</button>`,
     async name => {
       const g = await call('/games', { minutes: chosen });
@@ -1512,7 +1602,7 @@ const leaderboard = tryDo(async by => {
   linkPlayers();
 });
 const profile = tryDo(async name => {
-  const { user: u, rank, recent } = await call('/profile?u=' + encodeURIComponent(name));
+  const { user: u, rank, recent, achievements = [], unlocked } = await call('/profile?u=' + encodeURIComponent(name));
   if (view !== 'profile') return;
   const fig = (v, l, ic = '') => `<div class="figure"><strong>${ic}${v}</strong><span class="muted">${l}</span></div>`;
   const total = u.wins + u.losses + u.draws;
@@ -1521,7 +1611,8 @@ const profile = tryDo(async name => {
     ${levelBar(u.exp)}
     <div class="figures">${fig(u.wins, 'Wins', CROWN)}${fig(u.exp, 'Exp', BOLT)}${fig('#' + rank, 'Rank')}${fig(u.losses, 'Losses')}${fig(u.draws, 'Draws')}${fig(total ? Math.round(u.wins / total * 100) + '%' : '–', 'Win rate')}</div>
     <h2>${u.username === me.username ? 'My games' : 'Recent games'}</h2><div id="mine">${recent.map(g => `<div class="item"><span class="tag ${g.outcome}">${g.outcome}</span>
-      <span class="grow">vs <b>${esc(g.opponent)}</b>${lv(g.exp)}</span><span class="muted">${esc(g.reason)}</span></div>`).join('') || '<p class="muted">No finished games yet.</p>'}</div></div>`;
+      <span class="grow">vs <b>${esc(g.opponent)}</b>${lv(g.exp)}</span><span class="muted">${esc(g.reason)}</span></div>`).join('') || '<p class="muted">No finished games yet.</p>'}</div>${achievementGrid(achievements)}</div>`;
+  cheer(unlocked);
   if (u.username === me.username) await myGames();
 });
 
@@ -1821,6 +1912,14 @@ function apply(d) {
   const prev = G.data;
   if (G.viewAt !== null && prev && d.plies !== prev.plies) { G.viewAt = null; drawPieces(); }   // jump back to the live board
   G.data = d; G.v = d.version;
+  const men = b => b.replace(/\./g, '').length;
+  if (prev && d.plies === prev.plies + 1 && men(d.state.b) < men(prev.state.b)) captureFx(prev, d);
+  if (prev && d.plies === prev.plies + 1 && d.last) {
+    if (prev.state.b[d.last.from].toLowerCase() === 'p' && (d.last.to < 8 || d.last.to > 55)) shout('✨ PROMOTION!', 300);
+    if (d.check && d.status === 'active') shout('⚡ CHECK!', 150);
+  }
+  // A finished game may complete quests: pay them straight away.
+  if (prev && prev.status === 'active' && d.status === 'over' && d.you) setTimeout(loadQuests, 3000);
   if (prev && d.plies === prev.plies + 1 && G.hist.length === prev.plies && d.last) {
     const { from, to } = d.last, pawn = prev.state.b[from].toLowerCase() === 'p' && (to < 8 || to > 55);
     G.hist = [...G.hist, { f: from, t: to, promo: pawn ? d.state.b[to].toLowerCase() : null }];
@@ -1967,6 +2066,7 @@ function drawWaiting() {
   });
 }
 function addChat(list) {
+  G.born ||= Date.now();   // old messages don't replay their reactions
   const log = $('#log'), stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
   for (const m of list) {
     if (m.id <= G.chat) continue;
@@ -1975,6 +2075,11 @@ function addChat(list) {
     el.className = 'msg' + (m.username === me.username ? ' me' : '');
     who.textContent = `${m.username} · Lv ${levelOf(m.exp)}` + (m.role === 'spectator' ? ' · spectator' : '');
     el.append(who, m.text); log.appendChild(el);
+    const board = $('#board');
+    if (board && Date.now() - G.born > 1500 && REACTIONS.includes(m.text)) {
+      const box = board.getBoundingClientRect();
+      fly(m.text, box.left + box.width * (.25 + Math.random() * .5), box.top + box.height * .7, 'react', 0, -box.height * .5, 2200);
+    }
     if (G.tab !== 'chat' && m.username !== me.username) $('#unread').textContent = ++G.unread;
   }
   if (stick) log.scrollTop = log.scrollHeight;
