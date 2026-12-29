@@ -312,6 +312,45 @@ html.light .mv,html.light .accs div{background:#2a236012}html.light .mv.on{backg
 .chest{font-size:30px;line-height:1;padding:10px 14px}.chest:disabled{opacity:.45}
 .chest.ready{opacity:1;animation:chest .7s ease-in-out infinite;box-shadow:0 0 26px #ffb300}
 @keyframes chest{25%{rotate:-9deg;scale:1.08}75%{rotate:9deg;scale:1.08}}
+button{transition:transform .12s,filter .15s,box-shadow .2s}
+button:not(:disabled):hover{filter:brightness(1.08)}button:not(:disabled):active{transform:scale(.95)}
+button:focus-visible,input:focus-visible{outline:2px solid #ffc04d;outline-offset:2px}
+#main>*{animation:rise .35s ease backwards}@keyframes rise{from{opacity:0;translate:0 10px}}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:#ffb30026;color:#ff9f43;font-weight:800;white-space:nowrap}
+.reward{position:fixed;inset:0;z-index:1001;display:grid;place-items:center;padding:20px;background:#0009;backdrop-filter:blur(6px);animation:fxin .25s both;transition:opacity .25s}
+.reward.out{opacity:0}
+.reward .card{width:min(340px,100%);text-align:center;padding:28px 22px 22px;border-radius:28px;background:var(--surface);border:1px solid #ffb84d;box-shadow:0 20px 60px #0008,0 0 40px #ffb30044;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes pop{from{scale:.5;opacity:0;translate:0 40px}}
+.reward small{display:block;letter-spacing:.14em;font-weight:800;color:#ff9f43;margin-top:12px}.reward h2{font-size:28px;margin:6px 0 8px}.reward p{margin:0 0 16px}.reward button{width:100%}
+.halo{position:relative;width:110px;height:110px;margin:auto;display:grid;place-items:center}
+.halo i{position:absolute;inset:-18px;border-radius:50%;background:repeating-conic-gradient(#ffd23c88 0 10deg,transparent 10deg 30deg);-webkit-mask:radial-gradient(#000 30%,transparent 70%);mask:radial-gradient(#000 30%,transparent 70%);animation:fxspin 8s linear infinite}
+.halo span{position:relative;font-size:64px;animation:pop .7s .15s cubic-bezier(.2,1.8,.4,1) both}
+.banner-pop{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;translate:-50% 0;z-index:1000;width:min(380px,92vw);display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:20px;background:var(--surface);border:1px solid #ffb84d;box-shadow:0 12px 34px #0007;animation:drop 3.2s ease both;pointer-events:none}
+.banner-pop>span{font-size:30px}.banner-pop div{flex:1}.banner-pop small{color:#ff9f43;font-weight:800}
+@keyframes drop{0%{translate:-50% -160%}10%,88%{translate:-50% 0}100%{translate:-50% -160%}}
+.quests .qtitle{font-size:18px}.quests .streak{font-size:18px;background:#ff9f4322;padding:6px 14px;border-radius:99px}
+.quests .quest{display:flex;gap:12px;align-items:center;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:16px}
+.quest.done{border-color:#35c75977;background:#35c75914}
+.qicon{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--line);font-size:22px}
+.quest.done .qicon{background:#35c759;color:#fff;font-weight:900}
+.ach{margin-top:26px}.ach h3{margin:16px 0 8px}
+.next{display:flex;align-items:center;gap:14px}.next>span{font-size:36px}
+.tabs2{display:flex;gap:8px}.tabs2 .on{border:1px solid #ffb84d;color:#ff9f43}
+.ach[data-show=got] .locked,.ach[data-show=locked] .got{display:none}
+.ach[data-show=got] .group:not(:has(.got)),.ach[data-show=locked] .group:not(:has(.locked)){display:none}
+.badges div.locked{opacity:.65;filter:none}.badges .locked>span{filter:grayscale(1)}
+.badges div.track{display:block;width:80%;height:6px;margin:4px 0;padding:0;border:0;border-radius:99px;background:var(--line);opacity:1}.badges>div{transition:transform .15s}.badges>div:hover{transform:translateY(-3px)}
+.badges div.got{background:linear-gradient(160deg,#ffb30030,var(--surface))}
+@media(prefers-reduced-motion:reduce){.halo i,#main>*{animation:none}}
+.avatar{color:#10243a;text-shadow:0 0 4px #fff9}
+.more{width:100%;margin-top:8px}
+.quests .chest{flex:none;font-size:24px;padding:8px 10px}
+.filters{display:flex;flex-wrap:wrap;gap:8px}.filters input{flex:1 1 200px}.filters select{font:inherit;padding:9px 10px;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:10px}
+.swatch{aspect-ratio:1;padding:0;border-radius:50%;border:2px solid #fff3;color:#fff;font-weight:900;text-shadow:0 1px 3px #000}
+.swatch.on{outline:3px solid #ffc04d;outline-offset:2px}.swatch.lock{filter:saturate(.7) brightness(.6)}
+.gift{display:flex;align-items:center;gap:5px}.gift i{width:12px;height:12px;border-radius:50%}
+.blob{display:block;width:80px;height:80px;border-radius:50%;box-shadow:0 0 24px #fff8}
 </style>
 </head>
 <body>
@@ -1262,7 +1301,18 @@ function toast(msg, html = '') {
 }
 const tryDo = fn => async (...a) => { try { await fn(...a) } catch (e) { toast(e.message) } };
 const hue = n => [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
-const avatar = (n, big) => `<div class="avatar ${big ? 'big' : ''}" style="background:hsl(${hue(n)} 58% 55%)">${esc(n[0])}</div>`;
+// Profile colours: everyone is light blue until they equip something else.
+let colours = { users: {}, palette: [], mine: [], equipped: 'Light Blue' }, coloursAt = 0;
+const colourOf = n => colours.users[String(n).toLowerCase()] || '#8ecdf7';
+const avatar = (n, big) => `<div class="avatar ${big ? 'big' : ''}" data-u="${esc(n)}" style="background:${colourOf(n)}">${esc(n[0])}</div>`;
+async function loadColours(force) {
+  if (!store.get('cpm_token') || (!force && Date.now() - coloursAt < 30000)) return;
+  coloursAt = Date.now();
+  try {
+    colours = await call('/colors');
+    document.querySelectorAll('.avatar[data-u]').forEach(el => el.style.background = colourOf(el.dataset.u));
+  } catch { coloursAt = 0; }
+}
 
 /* ===== Sound ===== */
 let ac;
@@ -1437,10 +1487,11 @@ function go(to, arg) {
   if (to === 'home') home();
   if (to === 'board') leaderboard('wins');
   if (to === 'profile') profile(arg || me.username);
+  if (to === 'games') gamesPage(arg || me.username);
+  loadColours();
   sync();
 }
 /* ----- fun extras ----- */
-const rankOf = n => [[17, '♚ King'], [12, '♛ Queen'], [8, '♜ Rook'], [5, '♝ Bishop'], [3, '♞ Knight'], [1, '♟ Pawn']].find(r => n >= r[0])[1];
 function fly(text, x, y, cls = '', dx = 0, dy = -120, ms = 1400) {
   const el = document.createElement('div');
   el.className = 'fly ' + cls; el.textContent = text; el.style.left = x + 'px'; el.style.top = y + 'px';
@@ -1464,47 +1515,90 @@ function captureFx(prev, d) {
   G.streak = d.plies - (G.lastCap || -9) === 1 ? G.streak + 1 : 1; G.lastCap = d.plies;
   if (took === 'q') shout('👑 QUEEN DOWN!');
   else if (G.streak > 1) shout(['⚔️ TRADE!', '🔥 BLOODBATH!', '💥 CHAOS!'][Math.min(G.streak - 2, 2)]);
-  if (d.you && d.state.t !== d.you) fly(`+${{ p: 1, n: 3, b: 3, r: 5, q: 8 }[took] || 0} exp`, x, y, 'gain');
 }
 function levelUp(n) {
-  burst(innerWidth / 2, innerHeight / 2, 60, Math.min(innerWidth, 700) / 2, ['🎉', '✦', '★', '♛']);
-  fly(`LEVEL ${n}! ${rankOf(n)}`, innerWidth / 2, innerHeight / 2, 'up', 0, -60, 3000);
-  sound.win();
+  popup({ icon: '⭐', kicker: 'LEVEL UP!', title: `Level ${n}` });
 }
 const REACTIONS = ['👍', '👏', '😀', '😂', '😮', '😢', '😎', '🔥', '♟️', '🤝', 'GG'];
-const achievementGrid = list => `<h2>Achievements <small class="muted">${list.filter(a => a.have >= a.goal).length} / ${list.length}</small></h2>
-  <div class="badges">${list.map(a => `<div class="${a.have >= a.goal ? 'got' : ''}"><span>${a.icon}</span><b>${esc(a.name)}</b><small>${a.have} / ${a.goal}</small><em>${a.have >= a.goal ? '✓ ' : ''}+${a.exp} exp</em></div>`).join('')}</div>`;
-const cheer = (list = []) => list.forEach((a, i) => setTimeout(() => {
-  fly(`🏆 ${a.name} +${a.exp} exp`, innerWidth / 2, innerHeight * .6, 'gain', 0, -110, 2600); sound.ping();
-}, i * 600));
+/* Reward popups wait in a queue, and never cover a game that is being played. */
+const popups = [];
+let popOpen = false;
+function popup(p) { popups.push(p); nextPopup(); }
+function nextPopup() {
+  if (popOpen || !popups.length) return;
+  popOpen = true;
+  if (view === 'game' && G?.data?.status === 'active') return setTimeout(() => { popOpen = false; nextPopup(); }, 2000);
+  const p = popups.shift(), el = document.createElement('div');
+  el.className = 'reward';
+  el.innerHTML = `<div class="card" role="dialog" aria-modal="true"><div class="halo"><i></i><span>${p.icon}</span></div>
+    <small>${p.kicker}</small><h2>${esc(p.title)}</h2>${p.text ? `<p>${p.text}</p>` : ''}
+    <button>${popups.length ? `Next (${popups.length})` : 'Awesome!'}</button></div>`;
+  document.body.appendChild(el);
+  const close = () => { removeEventListener('keydown', key); el.classList.add('out'); setTimeout(() => { el.remove(); popOpen = false; nextPopup(); }, 250); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', key);
+  el.onclick = e => { if (e.target === el || e.target.closest('button')) close(); };
+  el.querySelector('button').focus({ preventScroll: true });
+  sound.win();
+  burst(innerWidth / 2, innerHeight / 2 - 90, 28, 230, ['✦', '★', '•']);
+}
+const cheer = (list = []) => list.length > 3
+  ? popup({ icon: '🏆', kicker: 'ACHIEVEMENTS UNLOCKED', title: `${list.length} at once!`, text: `${list.map(a => esc(a.name)).join(' · ')}<br><br><b class="pill">+${list.reduce((n, a) => n + a.exp, 0)} exp</b>` })
+  : list.forEach(a => popup({ icon: a.icon || '🏆', kicker: 'ACHIEVEMENT UNLOCKED', title: a.name, text: `<b class="pill">+${a.exp} exp</b>${a.colour ? `<br><br>New profile colour: <b>${a.colour}</b>` : ''}` }));
+const GROUPS = [['Wins', 7], ['Games played', 5], ['Draws', 4], ['Levels', 5], ['Experience', 8]];
+function achievementGrid(list) {
+  if (!list.length) return '';
+  const gift = a => { const c = colours.palette.find(c => c.from === a.name); return c ? `<small class="gift"><i style="background:${c.css}"></i>${c.name}</small>` : ''; };
+  const done = a => a.have >= a.goal, got = list.filter(done).length;
+  const bar = a => `<div class="track"><i style="width:${100 * a.have / a.goal}%"></i></div>`;
+  const next = list.filter(a => !done(a)).sort((a, b) => b.have / b.goal - a.have / a.goal)[0];
+  let at = 0;
+  return `<section class="ach" data-show="all"><h2>Achievements <small class="muted">${got} / ${list.length}</small></h2>
+    ${next ? `<div class="level next"><span>${next.icon}</span><div class="grow"><small class="muted">UP NEXT</small><br><b>${esc(next.name)}</b>${bar(next)}</div><b class="pill">+${next.exp}</b></div>` : ''}
+    <div class="tabs2">${['all', 'got', 'locked'].map((f, i) => `<button class="small ghost ${i ? '' : 'on'}" data-f="${f}">${['All', 'Unlocked', 'Locked'][i]}</button>`).join('')}</div>
+    ${GROUPS.map(([title, n]) => { const part = list.slice(at, at += n); return `<div class="group"><h3>${title}</h3><div class="badges">${part.map(a =>
+      `<div class="${done(a) ? 'got' : 'locked'}"><span>${a.icon}</span><b>${esc(a.name)}</b>${done(a) ? '<em>✓ Unlocked</em>' : `${bar(a)}<small>${a.have} / ${a.goal} · +${a.exp} exp</small>`}${gift(a)}</div>`).join('')}</div></div>`; }).join('')}</section>`;
+}
+document.addEventListener('click', e => {
+  const tab = e.target.closest?.('[data-f]');
+  if (!tab) return;
+  const box = tab.closest('.ach');
+  box.dataset.show = tab.dataset.f;
+  box.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === tab));
+});
 const loadQuests = tryDo(async () => {
+  loadColours();
   const data = await call('/quests');
   const seen = String(store.get('cpm_done') || '');
   data.quests.filter(q => q.done && !seen.includes(data.day + q.id)).forEach((q, i) => setTimeout(() => {
-    fly(`✅ ${q.name} +${q.exp}`, innerWidth / 2, innerHeight * .7, 'gain', 0, -90, 2600); sound.ping();
-  }, i * 700));
+    const el = document.createElement('div'); el.className = 'banner-pop';
+    el.innerHTML = `<span>🎯</span><div><small>QUEST COMPLETE</small><br><b>${esc(q.name)}</b></div><b class="pill">+${q.exp} exp</b>`;
+    document.body.appendChild(el); sound.ping();
+    setTimeout(() => el.remove(), 3200);
+  }, i * 3300));
   store.set('cpm_done', data.quests.filter(q => q.done).map(q => data.day + q.id).join(','));
   drawQuests(data);
   cheer(data.unlocked);
 });
-function drawQuests({ quests, streak, chest, canReroll }) {
+function drawQuests({ quests, streak, canReroll }) {
   const box = $('#quests');
   if (!box) return;
   const left = 864e5 - Date.now() % 864e5, hrs = Math.floor(left / 36e5), min = Math.floor(left / 6e4) % 60;
-  box.innerHTML = `<div class="level"><div class="row"><b>🎯 Daily quests</b><span class="streak">🔥 ${streak} day${streak === 1 ? '' : 's'}</span><span class="grow"></span><small class="muted">New in ${hrs}h ${min}m</small></div>
-    ${quests.map(q => `<div class="quest"><div class="row"><span>${q.done ? '✅ ' : ''}${q.name}</span><span class="grow"></span><span class="muted">${q.have}/${q.goal} · +${q.exp} exp</span></div>
-    <div class="track"><i style="width:${100 * q.have / q.goal}%"></i></div></div>`).join('')}
-    <div class="row chestrow"><button class="chest ${chest}" id="chest" ${chest === 'ready' ? '' : 'disabled'}>${chest === 'open' ? '✨' : '🎁'}</button>
-    <span class="grow">${chest === 'ready' ? '<b>Tap your mystery chest!</b>' : chest === 'open' ? 'Chest opened. Come back tomorrow.' : 'Finish all 3 for a mystery chest. Longer streak, bigger prize.'}</span>
+  const n = quests.filter(q => q.done).length;
+  const art = name => [['Castle', '🏰'], ['checkmate', '☠️'], ['Win', '🏆'], ['Capture', '⚔️'], ['clock', '⏱️'], ['battle', '🛡️'], ['', '♟️']].find(a => name.includes(a[0]))[1];
+  box.innerHTML = `<div class="level quests"><div class="row"><div><b class="qtitle">Daily quests</b><br><small class="muted">${n} of 3 done · new in ${hrs}h ${min}m</small></div><span class="grow"></span><span class="streak" title="Days in a row">🔥 ${streak}</span></div>
+    ${quests.map(q => `<div class="quest ${q.done ? 'done' : ''}"><span class="qicon">${q.done ? '✓' : art(q.name)}</span>
+      <div class="grow"><div class="row"><b>${q.name}</b><span class="grow"></span><small class="pill">+${q.exp}</small></div><div class="track"><i style="width:${100 * q.have / q.goal}%"></i></div><small class="muted">${q.have} / ${q.goal}</small></div>
+      <button class="chest ${q.chest}" data-chest="${q.id}" aria-label="Chest" ${q.chest === 'ready' ? '' : 'disabled'}>${q.chest === 'open' ? '✨' : '🎁'}</button></div>`).join('')}
+    <div class="row chestrow"><span class="grow muted">Each finished quest has a chest: exp, or sometimes a new profile colour.</span>
     ${canReroll ? '<button class="ghost small" id="reroll">🎲 Reroll</button>' : ''}</div></div>`;
-  $('#chest').onclick = tryDo(async () => {
-    const btn = $('#chest'); btn.disabled = true;
-    const { exp, jackpot } = await call('/chest', {});
-    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top;
-    burst(x, y, jackpot ? 90 : 35, jackpot ? 420 : 220, ['✦', '★', '🪙', '🎉']);
-    fly(`${jackpot ? 'JACKPOT! ' : ''}+${exp} exp`, x + 110, y, 'up', 0, -110, 2800); sound.win();
-    loadQuests();
-  });
+  box.querySelectorAll('[data-chest]').forEach(btn => btn.onclick = tryDo(async () => {
+    btn.disabled = true;
+    const { exp, colour } = await call('/chest', { id: btn.dataset.chest });
+    if (colour) popup({ icon: `<i class="blob" style="background:${colour.css}"></i>`, kicker: 'NEW PROFILE COLOUR', title: colour.name, text: 'Equip it on your profile.' });
+    else popup({ icon: '🎁', kicker: 'CHEST OPENED', title: `+${exp} exp` });
+    loadColours(true); loadQuests();
+  }));
   if (canReroll) $('#reroll').onclick = tryDo(async () => drawQuests(await call('/reroll', {})));
 }
 // Big call-outs during a game.
@@ -1521,7 +1615,7 @@ const levelOf = exp => Math.floor((1 + Math.sqrt(1 + 8 * (exp || 0) / LEVEL_STEP
 const lv = exp => `<span class="lv">Lv ${levelOf(exp)}</span>`;
 function levelBar(exp) {
   const n = levelOf(exp), have = exp - levelStart(n), need = levelStart(n + 1) - levelStart(n);
-  return `<div class="level"><div class="row"><b>Level ${n} · ${rankOf(n)}</b><span class="grow"></span><span class="muted">${have} / ${need} exp</span></div>
+  return `<div class="level"><div class="row"><b>Level ${n}</b><span class="grow"></span><span class="muted">${have} / ${need} exp</span></div>
     <div class="track"><i style="width:${100 * have / need}%"></i></div><small class="muted">${need - have} exp to level ${n + 1}</small></div>`;
 }
 const playerRow = (u, i) => `<div class="item">${i != null ? `<span class="medal ${i < 3 ? 'm' + (i + 1) : ''}">${i + 1}</span>` : ''}${avatar(u.username)}
@@ -1602,7 +1696,7 @@ const leaderboard = tryDo(async by => {
   linkPlayers();
 });
 const profile = tryDo(async name => {
-  const { user: u, rank, recent, achievements = [], unlocked } = await call('/profile?u=' + encodeURIComponent(name));
+  const { user: u, rank, achievements = [], unlocked } = await call('/profile?u=' + encodeURIComponent(name));
   if (view !== 'profile') return;
   const fig = (v, l, ic = '') => `<div class="figure"><strong>${ic}${v}</strong><span class="muted">${l}</span></div>`;
   const total = u.wins + u.losses + u.draws;
@@ -1610,18 +1704,26 @@ const profile = tryDo(async name => {
       <div class="muted row" style="gap:7px"><span class="dot ${u.online ? 'on' : ''}"></span>${u.online ? 'Online' : 'Offline'} · joined ${new Date(u.joined).toLocaleDateString()}</div></div>
     ${levelBar(u.exp)}
     <div class="figures">${fig(u.wins, 'Wins', CROWN)}${fig(u.exp, 'Exp', BOLT)}${fig('#' + rank, 'Rank')}${fig(u.losses, 'Losses')}${fig(u.draws, 'Draws')}${fig(total ? Math.round(u.wins / total * 100) + '%' : '–', 'Win rate')}</div>
-    <h2>${u.username === me.username ? 'My games' : 'Recent games'}</h2><div id="mine">${recent.map(g => `<div class="item"><span class="tag ${g.outcome}">${g.outcome}</span>
-      <span class="grow">vs <b>${esc(g.opponent)}</b>${lv(g.exp)}</span><span class="muted">${esc(g.reason)}</span></div>`).join('') || '<p class="muted">No finished games yet.</p>'}</div>${achievementGrid(achievements)}</div>`;
+    <h2>${u.username === me.username ? 'My games' : 'Recent games'}</h2><div id="mine"><p class="muted">Loading…</p></div><button class="ghost more hidden" id="more">Show more</button>
+    <div id="colours"></div>${achievementGrid(achievements)}</div>`;
   cheer(unlocked);
-  if (u.username === me.username) await myGames();
+  const { games } = await call('/games_of?u=' + encodeURIComponent(u.username));
+  if (view !== 'profile' || !$('#mine')) return;
+  const own = u.username === me.username;
+  drawGames($('#mine'), games.slice(0, 5), own);
+  $('#more').classList.toggle('hidden', games.length <= 5);
+  $('#more').textContent = `Show more (${games.length})`;
+  $('#more').onclick = () => go('games', u.username);
+  if (own) { await loadColours(true); drawColours(); }
 });
 
 /* ===== Match screen ===== */
 async function openGame(id) {
+  loadColours();
   stopParty(); $('#qhint')?.remove();
   if (G?.data?.status === 'over' && G.data.you && G.id !== id) leaveGame(G.id);
   view = 'game'; bits = []; store.set('cpm_game', id);
-  G = { id, v: 0, sig: '', data: null, chat: 0, sel: -1, flip: false, pieces: new Map(), busy: false, clocks: null, at: 0, online: {}, away: {}, spectators: 0, hist: [], viewAt: null, unread: 0, tab: store.get('cpm_tab') || 'moves', loadingMoves: false };
+  G = { id, v: 0, sig: '', data: null, chat: 0, sel: -1, flip: false, pieces: new Map(), busy: false, clocks: null, at: 0, online: {}, away: {}, spectators: 0, sent: {}, hist: [], viewAt: null, unread: 0, tab: store.get('cpm_side') || 'chat', loadingMoves: false };
   document.title = 'Chess Pro Max'; renderHeader();
   $('#main').innerHTML = `<div class="game"><div class="boardcol">
       <div class="player" id="top"></div>
@@ -1629,7 +1731,7 @@ async function openGame(id) {
       <div class="player" id="bot"></div></div>
     <aside class="side">
       <div class="toolbar" id="info"></div><div id="notice"></div>
-      <div class="tabs" role="tablist"><button data-tab="moves">Moves</button><button data-tab="chat">Chat<b id="unread"></b></button></div>
+      <div class="tabs" role="tablist"><button data-tab="chat">Chat<b id="unread"></b></button><button data-tab="moves">Moves</button></div>
       <div class="pane" id="pmoves"><div class="movelist" id="moves"></div>
         <div class="controls"><button class="ghost" data-v="first" aria-label="First move">⏮</button><button class="ghost" data-v="prev" aria-label="Previous move">◀</button><button class="ghost" data-v="next" aria-label="Next move">▶</button><button class="ghost" data-v="live">Live</button></div></div>
       <div class="pane" id="pchat"><div class="chatlog" id="log"></div>
@@ -1643,7 +1745,15 @@ async function openGame(id) {
   };
   showTab(G.tab); boardInput();
   $('#smile').onclick = () => $('#emojis').classList.toggle('hidden');
-  $('#emojis').onclick = e => { if (e.target.tagName === 'BUTTON') { $('#text').value += e.target.textContent; $('#text').focus(); } };
+  $('#emojis').onclick = tryDo(async e => {
+    if (e.target.tagName !== 'BUTTON') return;
+    const text = e.target.textContent, game = G;
+    $('#emojis').classList.add('hidden');
+    react(text);   // show it right away, then send
+    game.sent[text] = (game.sent[text] || 0) + 1;
+    try { await call('/chat', { gameId: game.id, text }); }
+    catch (err) { game.sent[text]--; throw err; }
+  });
   $('#say').onsubmit = tryDo(async e => {
     e.preventDefault();
     const text = $('#text').value.trim(); if (!text) return;
@@ -1841,7 +1951,7 @@ function stopParty() {
 
 /* ----- move list and looking back ----- */
 function showTab(tab) {
-  G.tab = tab; store.set('cpm_tab', tab);
+  G.tab = tab; store.set('cpm_side', tab);
   document.querySelectorAll('.tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#pmoves').classList.toggle('hidden', tab !== 'moves');
   $('#pchat').classList.toggle('hidden', tab !== 'chat');
@@ -2051,12 +2161,13 @@ function drawWaiting() {
   if (old) return;
   const layer = document.createElement('div'); layer.className = 'layer waiting';
   layer.innerHTML = `<div class="pop wait"><p class="muted">Share this code</p><div class="big">${esc(d.code)}</div>
-    ${location.protocol.startsWith('http') ? '<button class="small ghost" id="link" style="margin-bottom:10px">Copy invite link</button>' : ''}
+    ${location.protocol.startsWith('http') ? '<button class="small ghost" id="link" style="margin-bottom:10px">Share invite link</button>' : ''}
     <div class="search">${icon('search')}<input id="iq" placeholder="Invite by username" maxlength="16" autocomplete="off"></div>
     <div class="results" id="ires"></div><button class="small danger" id="cancel">${icon('close')}Cancel game</button></div>`;
   $('#board').appendChild(layer);
   if ($('#link')) $('#link').onclick = () => {
     const url = `${location.origin}${location.pathname}?join=${d.code}`;
+    if (navigator.share) return navigator.share({ title: 'Chess Pro Max', text: `Play me! Code ${d.code}`, url }).catch(() => {});
     navigator.clipboard?.writeText(url).then(() => toast('Link copied'), () => toast(url));
   };
   searchBox($('#iq'), $('#ires'), u => `<button class="small" data-a="${esc(u.username)}" ${u.online ? '' : 'disabled'}>${u.online ? 'Invite' : 'Offline'}</button>`,
@@ -2064,6 +2175,10 @@ function drawWaiting() {
   $('#cancel').onclick = tryDo(async () => {
     await call('/action', { gameId: G.id, type: 'cancel' }); activeId = null; go('home');
   });
+}
+function react(text) {
+  const box = $('#board')?.getBoundingClientRect();
+  if (box) fly(text, box.left + box.width * (.25 + Math.random() * .5), box.top + box.height * .7, 'react', 0, -box.height * .5, 2200);
 }
 function addChat(list) {
   G.born ||= Date.now();   // old messages don't replay their reactions
@@ -2075,10 +2190,8 @@ function addChat(list) {
     el.className = 'msg' + (m.username === me.username ? ' me' : '');
     who.textContent = `${m.username} · Lv ${levelOf(m.exp)}` + (m.role === 'spectator' ? ' · spectator' : '');
     el.append(who, m.text); log.appendChild(el);
-    const board = $('#board');
-    if (board && Date.now() - G.born > 1500 && REACTIONS.includes(m.text)) {
-      const box = board.getBoundingClientRect();
-      fly(m.text, box.left + box.width * (.25 + Math.random() * .5), box.top + box.height * .7, 'react', 0, -box.height * .5, 2200);
+    if (Date.now() - G.born > 1500 && REACTIONS.includes(m.text)) {
+      if (m.username === me.username && G.sent[m.text]) G.sent[m.text]--; else react(m.text);
     }
     if (G.tab !== 'chat' && m.username !== me.username) $('#unread').textContent = ++G.unread;
   }
@@ -2340,12 +2453,10 @@ function showReview(R) {
   draw();
 }
 
-async function myGames() {
-  const { games } = await call('/mygames');
-  const box = $('#mine'); if (!box) return;
-  box.innerHTML = games.map(g => `<div class="item card"><span class="tag ${g.outcome}">${g.outcome}</span>
-    <span class="grow">vs <b>${esc(g.opponent)}</b>${lv(g.exp)}<br><span class="muted">${esc(g.reason)} · ${new Date(g.when).toLocaleDateString()}${g.reviewed ? ' · Reviewed' : ''}</span></span>
-    <button class="small ghost" data-g="${g.id}" data-f="${g.black ? 1 : ''}" data-r="1">Replay</button><button class="small" data-g="${g.id}" data-f="${g.black ? 1 : ''}">${g.reviewed ? 'Open review' : 'Review'}</button><button class="small danger" data-del="${g.id}">Delete</button></div>`).join('') || '<p class="muted">No finished games yet.</p>';
+function drawGames(box, games, own) {
+  box.innerHTML = games.map(g => `<div class="item card"><span class="tag ${g.outcome}">${g.outcome}</span>${avatar(g.opponent)}
+    <span class="grow">vs <b>${esc(g.opponent)}</b>${lv(g.exp)}<br><span class="muted">${esc(g.reason)} · ${g.black ? 'Black' : 'White'} · ${new Date(g.when).toLocaleDateString()}${own && g.reviewed ? ' · Reviewed' : ''}</span></span>
+    ${own ? `<button class="small ghost" data-g="${g.id}" data-f="${g.black ? 1 : ''}" data-r="1">Replay</button><button class="small" data-g="${g.id}" data-f="${g.black ? 1 : ''}">${g.reviewed ? 'Open review' : 'Review'}</button><button class="small danger" data-del="${g.id}">Delete</button>` : ''}</div>`).join('') || '<p class="muted">No games to show.</p>';
   box.querySelectorAll('[data-g]').forEach(x => x.onclick = () => openReview(+x.dataset.g, !!x.dataset.f, !!x.dataset.r));
   // Two taps: the first asks, the second deletes.
   box.querySelectorAll('[data-del]').forEach(x => x.onclick = async () => {
@@ -2362,6 +2473,47 @@ async function myGames() {
       toast('Match deleted.');
     } catch (e) { toast(e.message); x.disabled = false; }
   });
+}
+const gamesPage = tryDo(async name => {
+  const own = name.toLowerCase() === me.username.toLowerCase();
+  const pick = (id, label, opts) => `<select id="${id}" aria-label="${label}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
+  $('#main').innerHTML = `<div class="narrow"><button class="ghost small" id="back">← Profile</button><h1>${own ? 'My games' : esc(name) + '’s games'}</h1>
+    <div class="filters"><input id="gq" placeholder="Search opponent" autocomplete="off">
+    ${pick('fo', 'Result', [['', 'All results'], ['win', 'Wins'], ['loss', 'Losses'], ['draw', 'Draws']])}
+    ${pick('fc', 'Side', [['', 'Both sides'], ['w', 'As White'], ['b', 'As Black']])}
+    ${pick('fr', 'Ending', [['', 'Any ending'], ['checkmate', 'Checkmate'], ['resignation', 'Resignation'], ['time', 'Time'], ['agreement', 'Agreement']])}
+    ${pick('fs', 'Order', [['new', 'Newest first'], ['old', 'Oldest first']])}</div>
+    <p class="muted" id="count"></p><div id="all"><p class="muted">Loading…</p></div></div>`;
+  $('#back').onclick = () => go('profile', name);
+  const { games } = await call('/games_of?u=' + encodeURIComponent(name));
+  if (view !== 'games' || !$('#all')) return;
+  const show = () => {
+    const q = $('#gq').value.trim().toLowerCase(), o = $('#fo').value, c = $('#fc').value, r = $('#fr').value;
+    const list = games.filter(g => g.opponent.toLowerCase().includes(q) && (!o || g.outcome === o) && (!c || (g.black ? 'b' : 'w') === c) && (!r || g.reason === r));
+    if ($('#fs').value === 'old') list.reverse();
+    $('#count').textContent = `${list.length} of ${games.length} games`;
+    drawGames($('#all'), list, own);
+  };
+  $('#gq').oninput = show;
+  ['fo', 'fc', 'fr', 'fs'].forEach(id => $('#' + id).onchange = show);
+  show();
+});
+function drawColours() {
+  const box = $('#colours');
+  if (!box || !colours.palette.length) return;
+  const how = c => c.from === 'soon' && !colours.mine.includes(c.name) ? 'A secret is required'
+    : `${c.name} · ${c.from === 'default' ? 'Free for everyone' : c.from === 'chest' ? 'Found in quest chests' : c.from === 'soon' ? 'Secret colour' : `Achievement: ${c.from}`}`;
+  box.innerHTML = `<h2>Profile colour <small class="muted">${colours.mine.length} / ${colours.palette.length}</small></h2><div class="swatches">${colours.palette.map(c => {
+    const got = colours.mine.includes(c.name);
+    return `<button class="swatch ${got ? '' : 'lock'} ${colours.equipped === c.name ? 'on' : ''}" style="background:${c.css}" title="${esc(how(c))}" aria-label="${esc(got || c.from !== 'soon' ? c.name : 'Secret colour')}" data-c="${esc(c.name)}">${got ? (colours.equipped === c.name ? '✓' : '') : '🔒'}</button>`;
+  }).join('')}</div><p class="muted">Wearing <b>${esc(colours.equipped)}</b>. Tap any colour to see how to get it.</p>`;
+  box.querySelectorAll('[data-c]').forEach(btn => btn.onclick = tryDo(async () => {
+    const c = colours.palette.find(x => x.name === btn.dataset.c);
+    toast(how(c));
+    if (!colours.mine.includes(c.name) || colours.equipped === c.name) return;
+    await call('/color', { name: c.name });
+    await loadColours(true); drawColours();
+  }));
 }
 const leaveGame = id => call('/leave', { gameId: id }).catch(() => {});
 
