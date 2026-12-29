@@ -330,6 +330,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffc04d;outline-offse
 @keyframes drop{0%{translate:-50% -160%}10%,88%{translate:-50% 0}100%{translate:-50% -160%}}
 .quests .qtitle{font-size:18px}.quests .streak{font-size:18px;background:#ff9f4322;padding:6px 14px;border-radius:99px}
 .quests .quest{display:flex;gap:12px;align-items:center;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:16px}
+.quest.free{border-color:#ffb84d;background:#ffb30014}
 .quest.done{border-color:#35c75977;background:#35c75914}
 .qicon{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--line);font-size:22px}
 .quest.done .qicon{background:#35c759;color:#fff;font-weight:900}
@@ -1409,7 +1410,7 @@ function updateStats(u) {
     if (u[k] === old[k]) continue;
     const el = $(id); el.lastElementChild.textContent = u[k];
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
-    if (u[k] > old[k]) toast(`+${u[k] - old[k]} ${k === 'exp' ? 'Exp' : 'Win'}`, k === 'exp' ? BOLT : CROWN);
+    if (u[k] > old[k] && !(k === 'exp' && view === 'game' && G?.data?.status === 'active')) toast(`+${u[k] - old[k]} ${k === 'exp' ? 'Exp' : 'Win'}`, k === 'exp' ? BOLT : CROWN);
   }
 }
 function setActive(id) { if (id !== activeId) { activeId = id; renderHeader(); } }
@@ -1512,6 +1513,7 @@ function captureFx(prev, d) {
   const x = box.left + (i % 8 + .5) * size, y = box.top + (Math.floor(i / 8) + .5) * size;
   burst(x, y, 10, size * 1.4, ['✦', '•', '★']);
   const took = prev.state.b[d.last.to] === '.' ? 'p' : prev.state.b[d.last.to].toLowerCase();
+  if (d.you && d.state.t !== d.you) fly(`+${{ p: 1, n: 3, b: 3, r: 5, q: 8 }[took] || 0} exp`, x, y, 'gain');
   G.streak = d.plies - (G.lastCap || -9) === 1 ? G.streak + 1 : 1; G.lastCap = d.plies;
   if (took === 'q') shout('👑 QUEEN DOWN!');
   else if (G.streak > 1) shout(['⚔️ TRADE!', '🔥 BLOODBATH!', '💥 CHAOS!'][Math.min(G.streak - 2, 2)]);
@@ -1580,13 +1582,15 @@ const loadQuests = tryDo(async () => {
   drawQuests(data);
   cheer(data.unlocked);
 });
-function drawQuests({ quests, streak, canReroll }) {
+function drawQuests({ quests, streak, canReroll, daily }) {
   const box = $('#quests');
   if (!box) return;
   const left = 864e5 - Date.now() % 864e5, hrs = Math.floor(left / 36e5), min = Math.floor(left / 6e4) % 60;
   const n = quests.filter(q => q.done).length;
   const art = name => [['Castle', '🏰'], ['checkmate', '☠️'], ['Win', '🏆'], ['Capture', '⚔️'], ['clock', '⏱️'], ['battle', '🛡️'], ['', '♟️']].find(a => name.includes(a[0]))[1];
   box.innerHTML = `<div class="level quests"><div class="row"><div><b class="qtitle">Daily quests</b><br><small class="muted">${n} of 3 done · new in ${hrs}h ${min}m</small></div><span class="grow"></span><span class="streak" title="Days in a row">🔥 ${streak}</span></div>
+    ${daily ? `<div class="quest ${daily === 'ready' ? 'free' : ''}"><span class="qicon">🎁</span><div class="grow"><b>Free daily chest</b><br><small class="muted">${daily === 'ready' ? 'No quest needed. Tap to open!' : 'Opened. A new one arrives tomorrow.'}</small></div>
+      <button class="chest ${daily}" data-chest="daily" aria-label="Free daily chest" ${daily === 'ready' ? '' : 'disabled'}>${daily === 'ready' ? '🎁' : '✨'}</button></div>` : ''}
     ${quests.map(q => `<div class="quest ${q.done ? 'done' : ''}"><span class="qicon">${q.done ? '✓' : art(q.name)}</span>
       <div class="grow"><div class="row"><b>${q.name}</b><span class="grow"></span><small class="pill">+${q.exp}</small></div><div class="track"><i style="width:${100 * q.have / q.goal}%"></i></div><small class="muted">${q.have} / ${q.goal}</small></div>
       <button class="chest ${q.chest}" data-chest="${q.id}" aria-label="Chest" ${q.chest === 'ready' ? '' : 'disabled'}>${q.chest === 'open' ? '✨' : '🎁'}</button></div>`).join('')}
